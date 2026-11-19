@@ -19,6 +19,7 @@ struct ProxyTemplate {
 
 struct ProxyMethod {
     name: String,
+    dbus_name: String,
     params: Vec<ProxyParam>,
     ret: String,
     no_reply: bool,
@@ -31,6 +32,7 @@ struct ProxyParam {
 
 struct ProxyProp {
     name: String,
+    dbus_name: String,
     ty: String,
     setter: bool,
     emits: String,
@@ -38,6 +40,7 @@ struct ProxyProp {
 
 struct ProxySignal {
     name: String,
+    dbus_name: String,
     params: Vec<ProxyParam>,
 }
 
@@ -103,6 +106,7 @@ fn proxy_method(dotted: &str, m: &crate::yaml::Method) -> ProxyMethod {
     };
     ProxyMethod {
         name: crate::naming::Names::parse("x.Y").rust_method(&m.name),
+        dbus_name: m.name.clone(),
         params,
         ret,
         no_reply: m.flags.iter().any(|f| f == "no_reply"),
@@ -113,6 +117,7 @@ fn proxy_prop(dotted: &str, p: &crate::yaml::PropField) -> ProxyProp {
     let hint = variant_name_for_property(&p.name);
     ProxyProp {
         name: crate::naming::Names::parse("x.Y").rust_method(&p.name),
+        dbus_name: p.name.clone(),
         ty: rust_type(&p.type_name, dotted, Some(&hint), false)
             .unwrap_or("::zbus::zvariant::OwnedValue".into()),
         setter: !p.flags.iter().any(|f| f == "readonly" || f == "const"),
@@ -123,6 +128,7 @@ fn proxy_prop(dotted: &str, p: &crate::yaml::PropField) -> ProxyProp {
 fn proxy_signal(dotted: &str, s: &crate::yaml::Signal) -> ProxySignal {
     ProxySignal {
         name: crate::naming::Names::parse("x.Y").rust_method(&s.name),
+        dbus_name: s.name.clone(),
         params: s
             .properties
             .iter()

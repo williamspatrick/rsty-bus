@@ -19,9 +19,11 @@ struct ServerTemplate {
 
 struct ServerMethod {
     name: String,
+    dbus_name: String,
     params: Vec<ServerParam>,
     ret: String,
-    out_args_attr: String,
+    has_out: bool,
+    out_args_joined: String,
 }
 
 struct ServerParam {
@@ -31,13 +33,14 @@ struct ServerParam {
 
 struct ServerProp {
     name: String,
+    dbus_name: String,
     ty: String,
     emits: String,
-    dbus_name: String,
 }
 
 struct ServerSignal {
     name: String,
+    dbus_name: String,
     params: Vec<ServerParam>,
 }
 
@@ -105,27 +108,30 @@ fn server_method(dotted: &str, m: &crate::yaml::Method) -> ServerMethod {
             format!("({})", parts.join(", "))
         }
     };
-    let out_args_attr = if m.returns.len() > 1 {
+    let (has_out, out_args_joined) = if m.returns.len() > 1 {
         let names: Vec<_> = m
             .returns
             .iter()
-            .map(|r| {
+            .enumerate()
+            .map(|(i, r)| {
                 if r.name.is_empty() {
-                    "ret".to_string()
+                    format!("out{i}")
                 } else {
-                    heck::AsSnakeCase(r.name.as_str()).to_string()
+                    r.name.clone()
                 }
             })
             .collect();
-        format!("#[zbus(out_args(\"{}\"))]\n    ", names.join("\", \""))
+        (true, names.join("\", \""))
     } else {
-        String::new()
+        (false, String::new())
     };
     ServerMethod {
         name: Names::parse("x.Y").rust_method(&m.name),
+        dbus_name: m.name.clone(),
         params,
         ret,
-        out_args_attr,
+        has_out,
+        out_args_joined,
     }
 }
 
@@ -143,6 +149,7 @@ fn server_prop(dotted: &str, p: &crate::yaml::PropField) -> ServerProp {
 fn server_signal(dotted: &str, s: &crate::yaml::Signal) -> ServerSignal {
     ServerSignal {
         name: Names::parse("x.Y").rust_method(&s.name),
+        dbus_name: s.name.clone(),
         params: s
             .properties
             .iter()
