@@ -23,8 +23,8 @@ fn render(t: &DbusType, iface: &str, variant_hint: Option<&str>, ordered: bool) 
         DbusType::UInt32 => "u32".into(),
         DbusType::Int64 => "i64".into(),
         DbusType::UInt64 => "u64".into(),
-        DbusType::Size => "usize".into(),
-        DbusType::Ssize => "isize".into(),
+        DbusType::Size => "u64".into(),
+        DbusType::Ssize => "i64".into(),
         DbusType::Double if ordered => "::rsty_bus::OrderedDouble".into(),
         DbusType::Double => "f64".into(),
         DbusType::UnixFd => "::zbus::zvariant::OwnedFd".into(),
@@ -34,13 +34,12 @@ fn render(t: &DbusType, iface: &str, variant_hint: Option<&str>, ordered: bool) 
         DbusType::Array(inner) => {
             format!("::std::vec::Vec<{}>", render(inner, iface, None, false)?)
         }
-        DbusType::Set(inner) => format!(
-            "::std::collections::BTreeSet<{}>",
-            render(inner, iface, None, true)?
-        ),
+        DbusType::Set(inner) => {
+            format!("::std::vec::Vec<{}>", render(inner, iface, None, false)?)
+        }
         DbusType::Dict(k, v) => format!(
-            "::std::collections::BTreeMap<{}, {}>",
-            render(k, iface, None, true)?,
+            "::std::collections::HashMap<{}, {}>",
+            render(k, iface, None, false)?,
             render(v, iface, None, false)?
         ),
         DbusType::Struct(items) => {
@@ -139,8 +138,8 @@ mod tests {
             rust_type("double", "x.Y", None, true).unwrap(),
             "::rsty_bus::OrderedDouble"
         );
-        assert_eq!(rust_type("size", "x.Y", None, false).unwrap(), "usize");
-        assert_eq!(rust_type("ssize", "x.Y", None, false).unwrap(), "isize");
+        assert_eq!(rust_type("size", "x.Y", None, false).unwrap(), "u64");
+        assert_eq!(rust_type("ssize", "x.Y", None, false).unwrap(), "i64");
     }
 
     #[test]
@@ -151,11 +150,11 @@ mod tests {
         );
         assert_eq!(
             rust_type("set[string]", "x.Y", None, false).unwrap(),
-            "::std::collections::BTreeSet<::std::string::String>"
+            "::std::vec::Vec<::std::string::String>"
         );
         assert_eq!(
-            rust_type("set[double]", "x.Y", None, false).unwrap(),
-            "::std::collections::BTreeSet<::rsty_bus::OrderedDouble>"
+            rust_type("dict[string, uint32]", "x.Y", None, false).unwrap(),
+            "::std::collections::HashMap<::std::string::String, u32>"
         );
     }
 
