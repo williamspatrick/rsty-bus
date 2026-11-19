@@ -99,8 +99,9 @@ except where D-Bus itself is untyped. Prefer generated enums/structs over
       (`Variant` signature), `Serialize`/`Deserialize`, `From<Value>` /
       `From<OwnedValue>`, `TryFrom<OwnedValue>`. Nested `variant` and
       `unixfd`-in-`variant` stay open (`OwnedValue`).
-- [ ] Special defaults: `NaN`/`Infinity`/`-Infinity`/`Epsilon`/`minint`/
-      `maxint` (`property.py` handling) -> Rust const exprs.
+- [x] Special defaults as `pub const DEFAULT_*` (`bool`/ints/`u64::MAX`-style
+      `maxint`, `f64::NAN`/`INFINITY`/`EPSILON`, `&str` strings, local-enum
+      values). Complex defaults (containers, paths) have no const form.
 - [ ] `PropertiesVariant`-equivalent: per-interface property map type
       (currently each property is a separate `#[zbus(property)]` method;
       no combined variant alias yet).
