@@ -111,7 +111,7 @@ fn render_variant_enum(_iface: &str, name: &str, items: &[DbusType]) -> String {
     out.push_str(
         "        let v = <::zbus::zvariant::OwnedValue as ::serde::Deserialize>::deserialize(d)?;\n        <Self as ::std::convert::TryFrom<::zbus::zvariant::OwnedValue>>::try_from(v).map_err(::serde::de::Error::custom)\n    }\n}\n\n"
     );
-    out.push_str(&format!("impl ::std::convert::TryFrom<::zbus::zvariant::OwnedValue> for {name} {{\n    type Error = ::zbus::zvariant::Error;\n    fn try_from(v: ::zbus::zvariant::OwnedValue) -> ::std::result::Result<Self, Self::Error> {{\n"));
+    out.push_str(&format!("impl ::std::convert::TryFrom<::zbus::zvariant::OwnedValue> for {name} {{\n    type Error = ::zbus::zvariant::Error;\n    fn try_from(v: ::zbus::zvariant::OwnedValue) -> ::std::result::Result<Self, ::zbus::zvariant::Error> {{\n"));
     for (case, ty) in &cases {
         out.push_str(&format!(
             "        if let ::std::result::Result::Ok(x) = <{ty} as ::std::convert::TryFrom<::zbus::zvariant::OwnedValue>>::try_from(v.clone()) {{ return ::std::result::Result::Ok({name}::{case}(x)); }}\n"
@@ -193,7 +193,7 @@ fn render_enum(iface: &str, enum_name: &str, values: &[&str]) -> String {
         "impl<'a> ::std::convert::TryFrom<::zbus::zvariant::Value<'a>> for {ty} {{\n    type Error = ::zbus::zvariant::Error;\n    fn try_from(v: ::zbus::zvariant::Value<'a>) -> ::std::result::Result<Self, ::zbus::zvariant::Error> {{\n        match v {{\n            ::zbus::zvariant::Value::Str(s) => Self::from_str(&s).ok_or(::zbus::zvariant::Error::IncorrectType),\n            _ => Err(::zbus::zvariant::Error::IncorrectType),\n        }}\n    }}\n}}\n\n"
     ));
     out.push_str(&format!(
-        "impl ::std::convert::TryFrom<::zbus::zvariant::OwnedValue> for {ty} {{\n    type Error = ::zbus::zvariant::Error;\n    fn try_from(v: ::zbus::zvariant::OwnedValue) -> ::std::result::Result<Self, Self::Error> {{\n        let ve: ::zbus::zvariant::Value<'_> = v.into();\n        <Self as ::std::convert::TryFrom<::zbus::zvariant::Value<'_>>>::try_from(ve)\n    }}\n}}\n\n"
+        "impl ::std::convert::TryFrom<::zbus::zvariant::OwnedValue> for {ty} {{\n    type Error = ::zbus::zvariant::Error;\n    fn try_from(v: ::zbus::zvariant::OwnedValue) -> ::std::result::Result<Self, ::zbus::zvariant::Error> {{\n        let ve: ::zbus::zvariant::Value<'_> = v.into();\n        <Self as ::std::convert::TryFrom<::zbus::zvariant::Value<'_>>>::try_from(ve)\n    }}\n}}\n\n"
     ));
     out.push_str(&format!(
         "impl<'a> ::std::convert::From<{ty}> for ::zbus::zvariant::Value<'a> {{\n    fn from(v: {ty}) -> Self {{\n        Self::from(v.as_str().to_owned())\n    }}\n}}\n\n"
