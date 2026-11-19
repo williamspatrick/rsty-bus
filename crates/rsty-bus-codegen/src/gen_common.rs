@@ -30,11 +30,71 @@ pub fn render_common(dotted: &str, iface: &Interface) -> Result<String> {
             out.push_str(&d);
         }
     }
+    if !iface.properties.is_empty() {
+        out.push_str(&render_properties(dotted, iface)?);
+    }
     let _ = names;
     Ok(out)
 }
 
+/// `pub struct <Class>Properties` + batch unpack from a property map.
+///
+/// Mirrors sdbusplus `properties_t`/`unpack`: unknown map entries are
+/// ignored, wrong types are an error, and a missing key falls back to the
+/// YAML default when one exists.
+fn render_properties(dotted: &str, iface: &Interface) -> Result<String> {
+    #[derive(askama::Template)]
+    #[template(path = "properties.txt")]
+    struct PropertiesTemplate {
+        name: String,
+        fields: Vec<PropertiesField>,
+    }
+
+    struct PropertiesField {
+        rust_name: String,
+        dbus_name: String,
+        ty: String,
+        missing: String,
+    }
+
+    let mut fields = Vec::new();
+    for p in &iface.properties {
+        let hint = crate::rust_type::variant_name_for_property(&p.name);
+        let ty = rust_type(&p.type_name, dotted, Some(&hint), false)?;
+        // The `None` arm sits in value position: defaults must already have
+        // the field type, otherwise diverge with an early return.
+        let missing = match render_default_const(dotted, iface, p) {
+            Some(_) => {
+                let name = default_const_name(&p.name);
+                if ty == "::std::string::String" {
+                    format!("{name}.to_owned()")
+                } else {
+                    name
+                }
+            }
+            None => "return ::std::result::Result::Err(::zbus::zvariant::Error::IncorrectType)"
+                .to_string(),
+        };
+        fields.push(PropertiesField {
+            rust_name: crate::naming::fix_keyword(&heck::AsSnakeCase(p.name.as_str()).to_string()),
+            dbus_name: p.name.clone(),
+            ty,
+            missing,
+        });
+    }
+    PropertiesTemplate {
+        name: format!("{}Properties", crate::naming::classname_upper(dotted)),
+        fields,
+    }
+    .render()
+    .map_err(|e| anyhow::anyhow!("{e}"))
+}
+
 /// `pub const DEFAULT_<PROP>` for scalar/enum-typed property defaults.
+fn default_const_name(prop_name: &str) -> String {
+    format!("DEFAULT_{}", heck::AsShoutySnakeCase(prop_name))
+}
+
 fn render_default_const(
     dotted: &str,
     iface: &Interface,
@@ -50,14 +110,14 @@ fn render_default_const(
     ) {
         // No const String; emit the default as &str.
         if let serde_yaml::Value::String(s) = default {
-            let name = format!("DEFAULT_{}", heck::AsShoutySnakeCase(prop.name.as_str()));
+            let name = default_const_name(&prop.name);
             return Some(format!("pub const {name}: &str = {s:?};\n\n"));
         }
         return None;
     }
     let ty = rust_type(&prop.type_name, dotted, None, false).ok()?;
     let expr = default_expr(dotted, iface, &t, default)?;
-    let name = format!("DEFAULT_{}", heck::AsShoutySnakeCase(prop.name.as_str()));
+    let name = default_const_name(&prop.name);
     Some(format!("pub const {name}: {ty} = {expr};\n\n"))
 }
 

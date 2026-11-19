@@ -49,7 +49,7 @@ struct ProxySignal {
 pub fn render_proxy(dotted: &str, iface: &Interface) -> Result<String> {
     crate::flags::check(dotted, iface)?;
     let names = Names::parse(dotted);
-    ProxyTemplate {
+    let mut out = ProxyTemplate {
         dotted: dotted.to_string(),
         trait_name: format!("{}Proxy", names.classname.to_upper_camel_case()),
         methods: iface
@@ -67,6 +67,33 @@ pub fn render_proxy(dotted: &str, iface: &Interface) -> Result<String> {
             .iter()
             .map(|s| proxy_signal(dotted, s))
             .collect::<Result<_>>()?,
+    }
+    .render()
+    .map_err(|e| anyhow::anyhow!("{e}"))?;
+    if !iface.properties.is_empty() {
+        out.push_str(&render_proxy_ext(dotted)?);
+    }
+    Ok(out)
+}
+
+/// One-shot `properties()` fetch for a proxy.
+///
+/// Implemented as an extension trait so the `#[proxy]` trait itself stays a
+/// plain method list.
+fn render_proxy_ext(dotted: &str) -> Result<String> {
+    #[derive(askama::Template)]
+    #[template(path = "proxy_ext.txt")]
+    struct ProxyExtTemplate {
+        trait_name: String,
+        proxy_struct: String,
+        props_struct: String,
+    }
+
+    let classname = crate::naming::classname_upper(dotted);
+    ProxyExtTemplate {
+        trait_name: format!("{classname}ProxyExt"),
+        proxy_struct: format!("{classname}ProxyProxy"),
+        props_struct: format!("{classname}Properties"),
     }
     .render()
     .map_err(|e| anyhow::anyhow!("{e}"))

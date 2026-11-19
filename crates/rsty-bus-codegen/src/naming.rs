@@ -54,6 +54,11 @@ pub fn bus_name_to_module(dotted: &str) -> String {
         .join("::")
 }
 
+/// `CamelCase(Interface)` names reused across generated modules.
+pub fn classname_upper(dotted: &str) -> String {
+    Names::parse(dotted).classname.to_upper_camel_case()
+}
+
 pub fn fix_keyword(s: &str) -> String {
     if RUST_KEYWORDS.contains(&s) {
         format!("{s}_")
