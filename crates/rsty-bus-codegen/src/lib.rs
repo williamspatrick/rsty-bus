@@ -1,4 +1,5 @@
 pub mod dbus_type;
+pub mod flags;
 pub mod gen_common;
 pub mod gen_crate;
 pub mod gen_error;

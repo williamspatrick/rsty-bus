@@ -89,7 +89,22 @@ fn default_expr(
 fn int_default(t: &DbusType, n: &serde_yaml::Value) -> Option<String> {
     use serde_yaml::Value as Y;
     match n {
-        Y::Number(num) => Some(num.to_string()),
+        Y::Number(num) => {
+            let (lo, hi) = int_range(t)?;
+            if let Some(i) = num.as_i64() {
+                if (lo..=hi).contains(&(i as i128)) {
+                    return Some(num.to_string());
+                }
+            } else if let Some(u) = num.as_u64() {
+                if (lo..=hi).contains(&(u as i128)) {
+                    return Some(num.to_string());
+                }
+            } else if num.as_f64().is_some() {
+                // Float literal for an integer property; skip rather than
+                // emit a const that would not compile.
+            }
+            None
+        }
         Y::String(s) => match s.to_ascii_lowercase().as_str() {
             "maxint" => Some(format!("{}::MAX", int_ty(t)?)),
             "minint" => Some(format!("{}::MIN", int_ty(t)?)),
@@ -97,6 +112,22 @@ fn int_default(t: &DbusType, n: &serde_yaml::Value) -> Option<String> {
         },
         _ => None,
     }
+}
+
+/// Inclusive `(min, max)` range for YAML integer types.
+fn int_range(t: &DbusType) -> Option<(i128, i128)> {
+    Some(match t {
+        DbusType::Byte => (u8::MIN as i128, u8::MAX as i128),
+        DbusType::Int16 => (i16::MIN as i128, i16::MAX as i128),
+        DbusType::UInt16 => (u16::MIN as i128, u16::MAX as i128),
+        DbusType::Int32 => (i32::MIN as i128, i32::MAX as i128),
+        DbusType::UInt32 => (u32::MIN as i128, u32::MAX as i128),
+        DbusType::Int64 => (i64::MIN as i128, i64::MAX as i128),
+        DbusType::UInt64 => (0, u64::MAX as i128),
+        DbusType::Size => (0, u64::MAX as i128),
+        DbusType::Ssize => (i64::MIN as i128, i64::MAX as i128),
+        _ => return None,
+    })
 }
 
 fn int_ty(t: &DbusType) -> Option<&'static str> {
@@ -357,6 +388,27 @@ mod tests {
         assert!(code.contains("pub const DEFAULT_MAX: u64 = u64::MAX;"));
         assert!(code.contains("pub const DEFAULT_LIMIT: f64 = f64::INFINITY;"));
         assert!(code.contains("pub const DEFAULT_NAME: &str = \"hi\";"));
+    }
+
+    #[test]
+    fn out_of_range_defaults_skipped() {
+        use serde_yaml::Value as Y;
+        let mut iface = Interface::default();
+        iface.properties.push(crate::yaml::PropField {
+            name: "Negative".into(),
+            type_name: "uint32".into(),
+            default: Some(Y::Number((-1).into())),
+            ..Default::default()
+        });
+        iface.properties.push(crate::yaml::PropField {
+            name: "Fraction".into(),
+            type_name: "uint32".into(),
+            default: Some(Y::Number(serde_yaml::Number::from(1.5))),
+            ..Default::default()
+        });
+        let code = render_common("x.Y.Z", &iface).unwrap();
+        assert!(!code.contains("DEFAULT_NEGATIVE"));
+        assert!(!code.contains("DEFAULT_FRACTION"));
     }
 
     #[test]

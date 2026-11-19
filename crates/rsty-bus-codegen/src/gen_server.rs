@@ -47,6 +47,7 @@ struct ServerSignal {
 
 /// Render the async `#[interface]` server impl for one interface.
 pub fn render_server(dotted: &str, iface: &Interface, struct_name: &str) -> Result<String> {
+    crate::flags::check(dotted, iface)?;
     let mut getters = Vec::new();
     let mut setters = Vec::new();
     for p in &iface.properties {
@@ -139,7 +140,7 @@ fn server_prop(dotted: &str, p: &crate::yaml::PropField) -> Result<ServerProp> {
         name: Names::parse("x.Y").rust_method(&p.name),
         dbus_name: p.name.clone(),
         ty: rust_type(&p.type_name, dotted, Some(&hint), false)?,
-        emits: emits_attr(p),
+        emits: crate::flags::emits_attr(&p.flags),
     })
 }
 
@@ -160,16 +161,6 @@ fn server_signal(dotted: &str, s: &crate::yaml::Signal) -> Result<ServerSignal> 
         dbus_name: s.name.clone(),
         params,
     })
-}
-
-fn emits_attr(p: &crate::yaml::PropField) -> String {
-    if p.flags.iter().any(|f| f == "const") {
-        return "(emits_changed_signal = \"const\")".into();
-    }
-    if p.flags.iter().any(|f| f == "emits_invalidation") {
-        return "(emits_changed_signal = \"invalidates\")".into();
-    }
-    String::new()
 }
 
 #[cfg(test)]

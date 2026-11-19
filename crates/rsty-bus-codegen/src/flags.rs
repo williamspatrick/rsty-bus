@@ -1,0 +1,113 @@
+use crate::yaml::Interface;
+use anyhow::{bail, Result};
+
+pub const METHOD_FLAGS: &[&str] = &["deprecated", "hidden", "unprivileged", "no_reply"];
+pub const PROPERTY_FLAGS: &[&str] = &[
+    "const",
+    "deprecated",
+    "emits_change",
+    "emits_invalidation",
+    "explicit",
+    "hidden",
+    "readonly",
+    "unprivileged",
+];
+
+/// Unknown flags are a hard error, matching sdbusplus raising `ValueError`.
+pub fn check(dotted: &str, iface: &Interface) -> Result<()> {
+    for m in &iface.methods {
+        for f in &m.flags {
+            if !METHOD_FLAGS.contains(&f.as_str()) {
+                bail!("{dotted}: unknown method flag `{f}` on {}", m.name);
+            }
+        }
+    }
+    for p in &iface.properties {
+        for f in &p.flags {
+            if !PROPERTY_FLAGS.contains(&f.as_str()) {
+                bail!("{dotted}: unknown property flag `{f}` on {}", p.name);
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Flags with no zbus equivalent; warn-and-ignore per policy.
+pub fn ignored(dotted: &str, iface: &Interface) -> Vec<String> {
+    let mut out = Vec::new();
+    for m in &iface.methods {
+        for f in &m.flags {
+            if matches!(f.as_str(), "deprecated" | "hidden" | "unprivileged") {
+                out.push(format!(
+                    "{dotted}: method `{}` flag `{f}` has no zbus mapping, ignored",
+                    m.name
+                ));
+            }
+        }
+    }
+    for p in &iface.properties {
+        for f in &p.flags {
+            if matches!(
+                f.as_str(),
+                "deprecated" | "hidden" | "unprivileged" | "explicit"
+            ) {
+                out.push(format!(
+                    "{dotted}: property `{}` flag `{f}` has no zbus mapping, ignored",
+                    p.name
+                ));
+            }
+        }
+    }
+    out
+}
+
+/// `emits_changed_signal` sub-attribute for a property, or empty.
+pub fn emits_attr(flags: &[String]) -> String {
+    if flags.iter().any(|f| f == "const") {
+        return "(emits_changed_signal = \"const\")".into();
+    }
+    if flags.iter().any(|f| f == "emits_invalidation") {
+        return "(emits_changed_signal = \"invalidates\")".into();
+    }
+    String::new()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn iface_with(method_flags: &[&str], prop_flags: &[&str]) -> Interface {
+        Interface {
+            methods: vec![crate::yaml::Method {
+                name: "M".into(),
+                flags: method_flags.iter().map(|s| s.to_string()).collect(),
+                ..Default::default()
+            }],
+            properties: vec![crate::yaml::PropField {
+                name: "P".into(),
+                type_name: "uint32".into(),
+                flags: prop_flags.iter().map(|s| s.to_string()).collect(),
+                ..Default::default()
+            }],
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn rejects_unknown_flags() {
+        assert!(check("x.Y", &iface_with(&["bogus"], &[])).is_err());
+        assert!(check("x.Y", &iface_with(&[], &["bogus"])).is_err());
+        assert!(check("x.Y", &iface_with(&["no_reply"], &["readonly"])).is_ok());
+    }
+
+    #[test]
+    fn lists_ignored_flags() {
+        let w = ignored(
+            "x.Y",
+            &iface_with(&["deprecated", "no_reply"], &["explicit"]),
+        );
+        assert_eq!(w.len(), 2);
+        assert!(w[0].contains("deprecated"));
+        assert!(w[1].contains("explicit"));
+    }
+}

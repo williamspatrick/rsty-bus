@@ -47,6 +47,7 @@ struct ProxySignal {
 
 /// Render the async `#[proxy]` client for one interface.
 pub fn render_proxy(dotted: &str, iface: &Interface) -> Result<String> {
+    crate::flags::check(dotted, iface)?;
     let names = Names::parse(dotted);
     ProxyTemplate {
         dotted: dotted.to_string(),
@@ -118,7 +119,7 @@ fn proxy_prop(dotted: &str, p: &crate::yaml::PropField) -> Result<ProxyProp> {
         dbus_name: p.name.clone(),
         ty: rust_type(&p.type_name, dotted, Some(&hint), false)?,
         setter: !p.flags.iter().any(|f| f == "readonly" || f == "const"),
-        emits: emits_attr(p),
+        emits: crate::flags::emits_attr(&p.flags),
     })
 }
 
@@ -139,16 +140,6 @@ fn proxy_signal(dotted: &str, s: &crate::yaml::Signal) -> Result<ProxySignal> {
         dbus_name: s.name.clone(),
         params,
     })
-}
-
-fn emits_attr(p: &crate::yaml::PropField) -> String {
-    if p.flags.iter().any(|f| f == "const") {
-        return "(emits_changed_signal = \"const\")".into();
-    }
-    if p.flags.iter().any(|f| f == "emits_invalidation") {
-        return "(emits_changed_signal = \"invalidates\")".into();
-    }
-    String::new()
 }
 
 #[cfg(test)]

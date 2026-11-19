@@ -116,6 +116,9 @@ pub fn generate_crate(rootdir: &Path, outdir: &Path, crate_name: &str) -> Result
             std::fs::create_dir_all(parent)?;
         }
         let (_, iface) = crate::yaml::load_interface(rootdir, dotted)?;
+        for w in crate::flags::ignored(dotted, &iface) {
+            eprintln!("rsty-bus: warning: {w}");
+        }
         let struct_name = format!(
             "{}Server",
             heck::AsUpperCamelCase(dotted.rsplit('.').next().unwrap_or("Iface"))
