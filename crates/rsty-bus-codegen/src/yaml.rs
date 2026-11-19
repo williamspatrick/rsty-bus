@@ -132,8 +132,22 @@ pub struct ServiceName {
     pub name: String,
     #[serde(default)]
     pub value: String,
+    /// Singleton shorthand (`service_names: [{default: ...}]`).
+    #[serde(default)]
+    pub default: Option<String>,
     #[serde(default)]
     pub description: String,
+}
+
+impl ServiceName {
+    /// Effective `(const-name, value)`, mirroring sdbusplus which names a
+    /// `default` entry `DefaultService` (overriding any `name` key).
+    pub fn effective(&self) -> (String, String) {
+        match &self.default {
+            Some(d) => ("DefaultService".to_string(), d.clone()),
+            None => (self.name.clone(), self.value.clone()),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
