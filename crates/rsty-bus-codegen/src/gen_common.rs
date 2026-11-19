@@ -103,11 +103,11 @@ fn render_variant_enum(_iface: &str, name: &str, items: &[DbusType]) -> String {
     out.push_str("        }\n    }\n}\n\n");
     out.push_str(&format!("impl ::serde::Serialize for {name} {{\n    fn serialize<S: ::serde::Serializer>(&self, s: S) -> ::std::result::Result<S::Ok, S::Error> {{\n"));
     out.push_str(
-        "        <::zbus::zvariant::OwnedValue as ::serde::Serialize>::serialize(&::zbus::zvariant::OwnedValue::from(self.clone()), s)\n    }}\n}}\n\n"
+        "        <::zbus::zvariant::OwnedValue as ::serde::Serialize>::serialize(&::zbus::zvariant::OwnedValue::from(self.clone()), s)\n    }\n}\n\n"
     );
     out.push_str(&format!("impl<'de> ::serde::Deserialize<'de> for {name} {{\n    fn deserialize<D: ::serde::Deserializer<'de>>(d: D) -> ::std::result::Result<Self, D::Error> {{\n"));
     out.push_str(
-        "        let v = <::zbus::zvariant::OwnedValue as ::serde::Deserialize>::deserialize(d)?;\n        <Self as ::std::convert::TryFrom<::zbus::zvariant::OwnedValue>>::try_from(v).map_err(::serde::de::Error::custom)\n    }}\n}}\n\n"
+        "        let v = <::zbus::zvariant::OwnedValue as ::serde::Deserialize>::deserialize(d)?;\n        <Self as ::std::convert::TryFrom<::zbus::zvariant::OwnedValue>>::try_from(v).map_err(::serde::de::Error::custom)\n    }\n}\n\n"
     );
     out.push_str(&format!("impl ::std::convert::TryFrom<::zbus::zvariant::OwnedValue> for {name} {{\n    type Error = ::zbus::zvariant::Error;\n    fn try_from(v: ::zbus::zvariant::OwnedValue) -> ::std::result::Result<Self, Self::Error> {{\n"));
     for (case, ty) in &cases {
