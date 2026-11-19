@@ -342,23 +342,23 @@ impl ::std::convert::TryFrom<::std::collections::HashMap<::std::string::String, 
         Ok(Self {
 
             precision: match map.get("Precision") {
-                Some(v) => <u32 as ::std::convert::TryFrom<::zbus::zvariant::OwnedValue>>::try_from(v.clone())?,
+                Some(v) => <u32 as ::std::convert::TryFrom<::zbus::zvariant::OwnedValue>>::try_from(v.clone()).map_err(|e| ::zbus::zvariant::Error::Message(::std::format!("property 'Precision': {e}")))?,
                 None => DEFAULT_PRECISION,
             },
 
             mac_address: match map.get("MACAddress") {
-                Some(v) => <::std::string::String as ::std::convert::TryFrom<::zbus::zvariant::OwnedValue>>::try_from(v.clone())?,
-                None => return ::std::result::Result::Err(::zbus::zvariant::Error::IncorrectType),
+                Some(v) => <::std::string::String as ::std::convert::TryFrom<::zbus::zvariant::OwnedValue>>::try_from(v.clone()).map_err(|e| ::zbus::zvariant::Error::Message(::std::format!("property 'MACAddress': {e}")))?,
+                None => return ::std::result::Result::Err(::zbus::zvariant::Error::Message(::std::string::String::from("property 'MACAddress': missing"))),
             },
 
             mode: match map.get("Mode") {
-                Some(v) => <ModeVariant as ::std::convert::TryFrom<::zbus::zvariant::OwnedValue>>::try_from(v.clone())?,
-                None => return ::std::result::Result::Err(::zbus::zvariant::Error::IncorrectType),
+                Some(v) => <ModeVariant as ::std::convert::TryFrom<::zbus::zvariant::OwnedValue>>::try_from(v.clone()).map_err(|e| ::zbus::zvariant::Error::Message(::std::format!("property 'Mode': {e}")))?,
+                None => return ::std::result::Result::Err(::zbus::zvariant::Error::Message(::std::string::String::from("property 'Mode': missing"))),
             },
 
             history: match map.get("History") {
-                Some(v) => <HistoryVariant as ::std::convert::TryFrom<::zbus::zvariant::OwnedValue>>::try_from(v.clone())?,
-                None => return ::std::result::Result::Err(::zbus::zvariant::Error::IncorrectType),
+                Some(v) => <HistoryVariant as ::std::convert::TryFrom<::zbus::zvariant::OwnedValue>>::try_from(v.clone()).map_err(|e| ::zbus::zvariant::Error::Message(::std::format!("property 'History': {e}")))?,
+                None => return ::std::result::Result::Err(::zbus::zvariant::Error::Message(::std::string::String::from("property 'History': missing"))),
             },
 
         })

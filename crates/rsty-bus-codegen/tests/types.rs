@@ -308,25 +308,31 @@ fn properties_missing_with_default_falls_back() {
     let mut map = full_properties_map();
     map.remove("Label");
     map.remove("Counter");
+    map.remove("Path");
     let props = alltypes::AllTypesProperties::try_from(map).unwrap();
     assert_eq!(props.label, "hi");
     assert_eq!(props.counter, 42);
+    assert_eq!(props.path.as_str(), "/com/example/fallback");
 }
 
 #[test]
 fn properties_missing_without_default_errors() {
     use std::convert::TryFrom;
+    use zvariant::Error;
     let mut map = full_properties_map();
-    map.remove("Path");
-    assert!(alltypes::AllTypesProperties::try_from(map).is_err());
+    map.remove("Sig");
+    let err = alltypes::AllTypesProperties::try_from(map).unwrap_err();
+    assert!(matches!(err, Error::Message(ref m) if m.contains("Sig")));
 }
 
 #[test]
 fn properties_wrong_type_errors() {
     use std::convert::TryFrom;
+    use zvariant::Error;
     let mut map = full_properties_map();
     map.insert("Counter".into(), ov("not a number".to_string()));
-    assert!(alltypes::AllTypesProperties::try_from(map).is_err());
+    let err = alltypes::AllTypesProperties::try_from(map).unwrap_err();
+    assert!(matches!(err, Error::Message(ref m) if m.contains("Counter")));
 }
 
 #[test]

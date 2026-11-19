@@ -414,6 +414,8 @@ pub const DEFAULT_LIMIT: f64 = f64::INFINITY;
 
 pub const DEFAULT_LABEL: &str = "hi";
 
+pub const DEFAULT_PATH: &str = "/com/example/fallback";
+
 pub const DEFAULT_KIND_PROP: Kind = Kind::Fixed;
 
 #[derive(Debug, Clone, PartialEq)]
@@ -469,108 +471,108 @@ impl ::std::convert::TryFrom<::std::collections::HashMap<::std::string::String, 
         Ok(Self {
 
             flag: match map.get("Flag") {
-                Some(v) => <bool as ::std::convert::TryFrom<::zbus::zvariant::OwnedValue>>::try_from(v.clone())?,
+                Some(v) => <bool as ::std::convert::TryFrom<::zbus::zvariant::OwnedValue>>::try_from(v.clone()).map_err(|e| ::zbus::zvariant::Error::Message(::std::format!("property 'Flag': {e}")))?,
                 None => DEFAULT_FLAG,
             },
 
             counter: match map.get("Counter") {
-                Some(v) => <u32 as ::std::convert::TryFrom<::zbus::zvariant::OwnedValue>>::try_from(v.clone())?,
+                Some(v) => <u32 as ::std::convert::TryFrom<::zbus::zvariant::OwnedValue>>::try_from(v.clone()).map_err(|e| ::zbus::zvariant::Error::Message(::std::format!("property 'Counter': {e}")))?,
                 None => DEFAULT_COUNTER,
             },
 
             big: match map.get("Big") {
-                Some(v) => <u64 as ::std::convert::TryFrom<::zbus::zvariant::OwnedValue>>::try_from(v.clone())?,
+                Some(v) => <u64 as ::std::convert::TryFrom<::zbus::zvariant::OwnedValue>>::try_from(v.clone()).map_err(|e| ::zbus::zvariant::Error::Message(::std::format!("property 'Big': {e}")))?,
                 None => DEFAULT_BIG,
             },
 
             small: match map.get("Small") {
-                Some(v) => <i16 as ::std::convert::TryFrom<::zbus::zvariant::OwnedValue>>::try_from(v.clone())?,
+                Some(v) => <i16 as ::std::convert::TryFrom<::zbus::zvariant::OwnedValue>>::try_from(v.clone()).map_err(|e| ::zbus::zvariant::Error::Message(::std::format!("property 'Small': {e}")))?,
                 None => DEFAULT_SMALL,
             },
 
             floor: match map.get("Floor") {
-                Some(v) => <i32 as ::std::convert::TryFrom<::zbus::zvariant::OwnedValue>>::try_from(v.clone())?,
+                Some(v) => <i32 as ::std::convert::TryFrom<::zbus::zvariant::OwnedValue>>::try_from(v.clone()).map_err(|e| ::zbus::zvariant::Error::Message(::std::format!("property 'Floor': {e}")))?,
                 None => DEFAULT_FLOOR,
             },
 
             ratio: match map.get("Ratio") {
-                Some(v) => <f64 as ::std::convert::TryFrom<::zbus::zvariant::OwnedValue>>::try_from(v.clone())?,
+                Some(v) => <f64 as ::std::convert::TryFrom<::zbus::zvariant::OwnedValue>>::try_from(v.clone()).map_err(|e| ::zbus::zvariant::Error::Message(::std::format!("property 'Ratio': {e}")))?,
                 None => DEFAULT_RATIO,
             },
 
             limit: match map.get("Limit") {
-                Some(v) => <f64 as ::std::convert::TryFrom<::zbus::zvariant::OwnedValue>>::try_from(v.clone())?,
+                Some(v) => <f64 as ::std::convert::TryFrom<::zbus::zvariant::OwnedValue>>::try_from(v.clone()).map_err(|e| ::zbus::zvariant::Error::Message(::std::format!("property 'Limit': {e}")))?,
                 None => DEFAULT_LIMIT,
             },
 
             label: match map.get("Label") {
-                Some(v) => <::std::string::String as ::std::convert::TryFrom<::zbus::zvariant::OwnedValue>>::try_from(v.clone())?,
+                Some(v) => <::std::string::String as ::std::convert::TryFrom<::zbus::zvariant::OwnedValue>>::try_from(v.clone()).map_err(|e| ::zbus::zvariant::Error::Message(::std::format!("property 'Label': {e}")))?,
                 None => DEFAULT_LABEL.to_owned(),
             },
 
             path: match map.get("Path") {
-                Some(v) => <::zbus::zvariant::OwnedObjectPath as ::std::convert::TryFrom<::zbus::zvariant::OwnedValue>>::try_from(v.clone())?,
-                None => return ::std::result::Result::Err(::zbus::zvariant::Error::IncorrectType),
+                Some(v) => <::zbus::zvariant::OwnedObjectPath as ::std::convert::TryFrom<::zbus::zvariant::OwnedValue>>::try_from(v.clone()).map_err(|e| ::zbus::zvariant::Error::Message(::std::format!("property 'Path': {e}")))?,
+                None => match ::zbus::zvariant::OwnedObjectPath::try_from(DEFAULT_PATH) { Ok(v) => v, Err(_) => return ::std::result::Result::Err(::zbus::zvariant::Error::Message(::std::string::String::from("property 'Path': invalid default"))) },
             },
 
             sig: match map.get("Sig") {
-                Some(v) => <::zbus::zvariant::Signature as ::std::convert::TryFrom<::zbus::zvariant::OwnedValue>>::try_from(v.clone())?,
-                None => return ::std::result::Result::Err(::zbus::zvariant::Error::IncorrectType),
+                Some(v) => <::zbus::zvariant::Signature as ::std::convert::TryFrom<::zbus::zvariant::OwnedValue>>::try_from(v.clone()).map_err(|e| ::zbus::zvariant::Error::Message(::std::format!("property 'Sig': {e}")))?,
+                None => return ::std::result::Result::Err(::zbus::zvariant::Error::Message(::std::string::String::from("property 'Sig': missing"))),
             },
 
             numbers: match map.get("Numbers") {
-                Some(v) => <::std::vec::Vec<u32> as ::std::convert::TryFrom<::zbus::zvariant::OwnedValue>>::try_from(v.clone())?,
-                None => return ::std::result::Result::Err(::zbus::zvariant::Error::IncorrectType),
+                Some(v) => <::std::vec::Vec<u32> as ::std::convert::TryFrom<::zbus::zvariant::OwnedValue>>::try_from(v.clone()).map_err(|e| ::zbus::zvariant::Error::Message(::std::format!("property 'Numbers': {e}")))?,
+                None => return ::std::result::Result::Err(::zbus::zvariant::Error::Message(::std::string::String::from("property 'Numbers': missing"))),
             },
 
             unique: match map.get("Unique") {
-                Some(v) => <::std::vec::Vec<::std::string::String> as ::std::convert::TryFrom<::zbus::zvariant::OwnedValue>>::try_from(v.clone())?,
-                None => return ::std::result::Result::Err(::zbus::zvariant::Error::IncorrectType),
+                Some(v) => <::std::vec::Vec<::std::string::String> as ::std::convert::TryFrom<::zbus::zvariant::OwnedValue>>::try_from(v.clone()).map_err(|e| ::zbus::zvariant::Error::Message(::std::format!("property 'Unique': {e}")))?,
+                None => return ::std::result::Result::Err(::zbus::zvariant::Error::Message(::std::string::String::from("property 'Unique': missing"))),
             },
 
             lookup: match map.get("Lookup") {
-                Some(v) => <::std::collections::HashMap<::std::string::String, u64> as ::std::convert::TryFrom<::zbus::zvariant::OwnedValue>>::try_from(v.clone())?,
-                None => return ::std::result::Result::Err(::zbus::zvariant::Error::IncorrectType),
+                Some(v) => <::std::collections::HashMap<::std::string::String, u64> as ::std::convert::TryFrom<::zbus::zvariant::OwnedValue>>::try_from(v.clone()).map_err(|e| ::zbus::zvariant::Error::Message(::std::format!("property 'Lookup': {e}")))?,
+                None => return ::std::result::Result::Err(::zbus::zvariant::Error::Message(::std::string::String::from("property 'Lookup': missing"))),
             },
 
             pair: match map.get("Pair") {
-                Some(v) => <(i32, ::std::string::String) as ::std::convert::TryFrom<::zbus::zvariant::OwnedValue>>::try_from(v.clone())?,
-                None => return ::std::result::Result::Err(::zbus::zvariant::Error::IncorrectType),
+                Some(v) => <(i32, ::std::string::String) as ::std::convert::TryFrom<::zbus::zvariant::OwnedValue>>::try_from(v.clone()).map_err(|e| ::zbus::zvariant::Error::Message(::std::format!("property 'Pair': {e}")))?,
+                None => return ::std::result::Result::Err(::zbus::zvariant::Error::Message(::std::string::String::from("property 'Pair': missing"))),
             },
 
             choice: match map.get("Choice") {
-                Some(v) => <ChoiceVariant as ::std::convert::TryFrom<::zbus::zvariant::OwnedValue>>::try_from(v.clone())?,
-                None => return ::std::result::Result::Err(::zbus::zvariant::Error::IncorrectType),
+                Some(v) => <ChoiceVariant as ::std::convert::TryFrom<::zbus::zvariant::OwnedValue>>::try_from(v.clone()).map_err(|e| ::zbus::zvariant::Error::Message(::std::format!("property 'Choice': {e}")))?,
+                None => return ::std::result::Result::Err(::zbus::zvariant::Error::Message(::std::string::String::from("property 'Choice': missing"))),
             },
 
             mode: match map.get("Mode") {
-                Some(v) => <ModeVariant as ::std::convert::TryFrom<::zbus::zvariant::OwnedValue>>::try_from(v.clone())?,
-                None => return ::std::result::Result::Err(::zbus::zvariant::Error::IncorrectType),
+                Some(v) => <ModeVariant as ::std::convert::TryFrom<::zbus::zvariant::OwnedValue>>::try_from(v.clone()).map_err(|e| ::zbus::zvariant::Error::Message(::std::format!("property 'Mode': {e}")))?,
+                None => return ::std::result::Result::Err(::zbus::zvariant::Error::Message(::std::string::String::from("property 'Mode': missing"))),
             },
 
             pick: match map.get("Pick") {
-                Some(v) => <PickVariant as ::std::convert::TryFrom<::zbus::zvariant::OwnedValue>>::try_from(v.clone())?,
-                None => return ::std::result::Result::Err(::zbus::zvariant::Error::IncorrectType),
+                Some(v) => <PickVariant as ::std::convert::TryFrom<::zbus::zvariant::OwnedValue>>::try_from(v.clone()).map_err(|e| ::zbus::zvariant::Error::Message(::std::format!("property 'Pick': {e}")))?,
+                None => return ::std::result::Result::Err(::zbus::zvariant::Error::Message(::std::string::String::from("property 'Pick': missing"))),
             },
 
             kind_prop: match map.get("KindProp") {
-                Some(v) => <Kind as ::std::convert::TryFrom<::zbus::zvariant::OwnedValue>>::try_from(v.clone())?,
+                Some(v) => <Kind as ::std::convert::TryFrom<::zbus::zvariant::OwnedValue>>::try_from(v.clone()).map_err(|e| ::zbus::zvariant::Error::Message(::std::format!("property 'KindProp': {e}")))?,
                 None => DEFAULT_KIND_PROP,
             },
 
             read_only_prop: match map.get("ReadOnlyProp") {
-                Some(v) => <u32 as ::std::convert::TryFrom<::zbus::zvariant::OwnedValue>>::try_from(v.clone())?,
-                None => return ::std::result::Result::Err(::zbus::zvariant::Error::IncorrectType),
+                Some(v) => <u32 as ::std::convert::TryFrom<::zbus::zvariant::OwnedValue>>::try_from(v.clone()).map_err(|e| ::zbus::zvariant::Error::Message(::std::format!("property 'ReadOnlyProp': {e}")))?,
+                None => return ::std::result::Result::Err(::zbus::zvariant::Error::Message(::std::string::String::from("property 'ReadOnlyProp': missing"))),
             },
 
             const_prop: match map.get("ConstProp") {
-                Some(v) => <::std::string::String as ::std::convert::TryFrom<::zbus::zvariant::OwnedValue>>::try_from(v.clone())?,
-                None => return ::std::result::Result::Err(::zbus::zvariant::Error::IncorrectType),
+                Some(v) => <::std::string::String as ::std::convert::TryFrom<::zbus::zvariant::OwnedValue>>::try_from(v.clone()).map_err(|e| ::zbus::zvariant::Error::Message(::std::format!("property 'ConstProp': {e}")))?,
+                None => return ::std::result::Result::Err(::zbus::zvariant::Error::Message(::std::string::String::from("property 'ConstProp': missing"))),
             },
 
             stale_prop: match map.get("StaleProp") {
-                Some(v) => <u32 as ::std::convert::TryFrom<::zbus::zvariant::OwnedValue>>::try_from(v.clone())?,
-                None => return ::std::result::Result::Err(::zbus::zvariant::Error::IncorrectType),
+                Some(v) => <u32 as ::std::convert::TryFrom<::zbus::zvariant::OwnedValue>>::try_from(v.clone()).map_err(|e| ::zbus::zvariant::Error::Message(::std::format!("property 'StaleProp': {e}")))?,
+                None => return ::std::result::Result::Err(::zbus::zvariant::Error::Message(::std::string::String::from("property 'StaleProp': missing"))),
             },
 
         })

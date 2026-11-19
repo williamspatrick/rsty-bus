@@ -55,6 +55,9 @@ properties:
       default: hi
     - name: Path
       type: object_path
+      default: /com/example/fallback
+      description: >
+          Example path default, exercised by the missing-key fallback.
     - name: Sig
       type: signature
     - name: Numbers
