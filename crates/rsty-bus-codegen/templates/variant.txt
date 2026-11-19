@@ -1,0 +1,58 @@
+#[derive(Debug, Clone, PartialEq)]
+pub enum {{ name }} {
+{% for c in cases %}
+    {{ c.case }}({{ c.ty }}),
+{% endfor %}
+}
+
+impl ::zbus::zvariant::Type for {{ name }} {
+    const SIGNATURE: &'static ::zbus::zvariant::Signature = &::zbus::zvariant::Signature::Variant;
+}
+
+impl ::std::convert::From<{{ name }}> for ::zbus::zvariant::OwnedValue {
+    fn from(v: {{ name }}) -> Self {
+        match v {
+{% for c in cases %}
+            {{ name }}::{{ c.case }}(x) => Self::try_from(::zbus::zvariant::Value::from(x)).expect("variant member converts"),
+{% endfor %}
+        }
+    }
+}
+
+impl<'a> ::std::convert::From<{{ name }}> for ::zbus::zvariant::Value<'a> {
+    fn from(v: {{ name }}) -> Self {
+        match v {
+{% for c in cases %}
+            {{ name }}::{{ c.case }}(x) => Self::from(x),
+{% endfor %}
+        }
+    }
+}
+
+impl ::serde::Serialize for {{ name }} {
+    fn serialize<S: ::serde::Serializer>(&self, s: S) -> ::std::result::Result<S::Ok, S::Error> {
+        <::zbus::zvariant::OwnedValue as ::serde::Serialize>::serialize(&::zbus::zvariant::OwnedValue::from(self.clone()), s)
+    }
+}
+
+impl<'de> ::serde::Deserialize<'de> for {{ name }} {
+    fn deserialize<D: ::serde::Deserializer<'de>>(d: D) -> ::std::result::Result<Self, D::Error> {
+        let v = <::zbus::zvariant::OwnedValue as ::serde::Deserialize>::deserialize(d)?;
+        <Self as ::std::convert::TryFrom<::zbus::zvariant::OwnedValue>>::try_from(v).map_err(::serde::de::Error::custom)
+    }
+}
+
+impl ::std::convert::TryFrom<::zbus::zvariant::OwnedValue> for {{ name }} {
+    type Error = ::zbus::zvariant::Error;
+    fn try_from(v: ::zbus::zvariant::OwnedValue) -> ::std::result::Result<Self, ::zbus::zvariant::Error> {
+{% for c in closed %}
+        if let ::std::result::Result::Ok(x) = <{{ c.ty }} as ::std::convert::TryFrom<::zbus::zvariant::OwnedValue>>::try_from(v.clone()) { return ::std::result::Result::Ok({{ name }}::{{ c.case }}(x)); }
+{% endfor %}
+{% if has_open %}
+        ::std::result::Result::Ok({{ name }}::{{ open_case }}(v))
+{% else %}
+        ::std::result::Result::Err(::zbus::zvariant::Error::IncorrectType)
+{% endif %}
+    }
+}
+
