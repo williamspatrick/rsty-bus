@@ -4,44 +4,82 @@ use crate::rust_type::{
     variant_name_for_return, variant_name_for_signal_prop,
 };
 use crate::yaml::Interface;
+use askama::Template;
 use heck::ToUpperCamelCase;
+
+#[derive(Template)]
+#[template(path = "proxy.txt")]
+struct ProxyTemplate {
+    dotted: String,
+    trait_name: String,
+    methods: Vec<ProxyMethod>,
+    props: Vec<ProxyProp>,
+    signals: Vec<ProxySignal>,
+}
+
+struct ProxyMethod {
+    name: String,
+    params: Vec<ProxyParam>,
+    ret: String,
+    no_reply: bool,
+}
+
+struct ProxyParam {
+    name: String,
+    ty: String,
+}
+
+struct ProxyProp {
+    name: String,
+    ty: String,
+    setter: bool,
+    emits: String,
+}
+
+struct ProxySignal {
+    name: String,
+    params: Vec<ProxyParam>,
+}
 
 /// Render the async `#[proxy]` client for one interface.
 pub fn render_proxy(dotted: &str, iface: &Interface) -> String {
     let names = Names::parse(dotted);
-    let trait_name = format!("{}Proxy", names.classname.to_upper_camel_case());
-    let mut out = String::new();
-    out.push_str(&format!("// Async proxy for `{dotted}`.\n"));
-    out.push_str(&format!(
-        "#[::zbus::proxy(interface = \"{dotted}\", assume_defaults = true)]\n"
-    ));
-    out.push_str(&format!("pub trait {trait_name} {{\n"));
-    for m in &iface.methods {
-        out.push_str(&render_method(dotted, m));
+    ProxyTemplate {
+        dotted: dotted.to_string(),
+        trait_name: format!("{}Proxy", names.classname.to_upper_camel_case()),
+        methods: iface
+            .methods
+            .iter()
+            .map(|m| proxy_method(dotted, m))
+            .collect(),
+        props: iface
+            .properties
+            .iter()
+            .map(|p| proxy_prop(dotted, p))
+            .collect(),
+        signals: iface
+            .signals
+            .iter()
+            .map(|s| proxy_signal(dotted, s))
+            .collect(),
     }
-    for p in &iface.properties {
-        out.push_str(&render_property_get(dotted, p));
-        if !p.flags.iter().any(|f| f == "readonly" || f == "const") {
-            out.push_str(&render_property_set(dotted, p));
-        }
-    }
-    for s in &iface.signals {
-        out.push_str(&render_signal(dotted, s));
-    }
-    out.push_str("}\n");
-    out
+    .render()
+    .expect("proxy template renders")
 }
 
-fn render_method(dotted: &str, m: &crate::yaml::Method) -> String {
-    let fname = crate::naming::Names::parse("x.Y").rust_method(&m.name);
-    let mut params = Vec::new();
-    for p in &m.parameters {
-        let hint = variant_name_for_param(&m.name, &p.name);
-        let t = rust_param_type(&p.type_name, dotted, Some(&hint))
-            .unwrap_or("::zbus::zvariant::OwnedValue".into());
-        let n = crate::naming::fix_keyword(&heck::AsSnakeCase(p.name.as_str()).to_string());
-        params.push(format!("{n}: {t}"));
-    }
+fn proxy_method(dotted: &str, m: &crate::yaml::Method) -> ProxyMethod {
+    let params = m
+        .parameters
+        .iter()
+        .map(|p| {
+            let hint = variant_name_for_param(&m.name, &p.name);
+            ProxyParam {
+                name: crate::naming::fix_keyword(&heck::AsSnakeCase(p.name.as_str()).to_string()),
+                ty: rust_param_type(&p.type_name, dotted, Some(&hint))
+                    .unwrap_or("::zbus::zvariant::OwnedValue".into()),
+            }
+        })
+        .collect();
     let ret = match m.returns.len() {
         0 => "()".to_string(),
         1 => {
@@ -63,60 +101,43 @@ fn render_method(dotted: &str, m: &crate::yaml::Method) -> String {
             format!("({})", parts.join(", "))
         }
     };
-    let no_reply = m.flags.iter().any(|f| f == "no_reply");
-    let mut out = String::new();
-    if no_reply {
-        out.push_str("    #[zbus(no_reply)]\n");
+    ProxyMethod {
+        name: crate::naming::Names::parse("x.Y").rust_method(&m.name),
+        params,
+        ret,
+        no_reply: m.flags.iter().any(|f| f == "no_reply"),
     }
-    out.push_str(&format!(
-        "    fn {fname}(&self{}) -> ::zbus::Result<{ret}>;\n",
-        if params.is_empty() {
-            String::new()
-        } else {
-            format!(", {}", params.join(", "))
-        }
-    ));
-    out
 }
 
-fn render_property_get(dotted: &str, p: &crate::yaml::PropField) -> String {
-    let fname = crate::naming::Names::parse("x.Y").rust_method(&p.name);
+fn proxy_prop(dotted: &str, p: &crate::yaml::PropField) -> ProxyProp {
     let hint = variant_name_for_property(&p.name);
-    let t = rust_type(&p.type_name, dotted, Some(&hint), false)
-        .unwrap_or("::zbus::zvariant::OwnedValue".into());
-    let emits = emits_attr(p);
-    format!("    #[zbus(property{emits})]\n    fn {fname}(&self) -> ::zbus::Result<{t}>;\n")
+    ProxyProp {
+        name: crate::naming::Names::parse("x.Y").rust_method(&p.name),
+        ty: rust_type(&p.type_name, dotted, Some(&hint), false)
+            .unwrap_or("::zbus::zvariant::OwnedValue".into()),
+        setter: !p.flags.iter().any(|f| f == "readonly" || f == "const"),
+        emits: emits_attr(p),
+    }
 }
 
-fn render_property_set(dotted: &str, p: &crate::yaml::PropField) -> String {
-    let fname = crate::naming::Names::parse("x.Y").rust_method(&p.name);
-    let hint = variant_name_for_property(&p.name);
-    let t = rust_type(&p.type_name, dotted, Some(&hint), false)
-        .unwrap_or("::zbus::zvariant::OwnedValue".into());
-    format!("    #[zbus(property)]\n    fn set_{fname}(&self, value: {t}) -> ::zbus::Result<()>;\n")
-}
-
-fn render_signal(dotted: &str, s: &crate::yaml::Signal) -> String {
-    let fname = crate::naming::Names::parse("x.Y").rust_method(&s.name);
-    let params: Vec<String> = s
-        .properties
-        .iter()
-        .map(|p| {
-            let n = crate::naming::fix_keyword(&heck::AsSnakeCase(p.name.as_str()).to_string());
-            let hint = variant_name_for_signal_prop(&s.name, &p.name);
-            let t = rust_param_type(&p.type_name, dotted, Some(&hint))
-                .unwrap_or("::zbus::zvariant::OwnedValue".into());
-            format!("{n}: {t}")
-        })
-        .collect();
-    format!(
-        "    #[zbus(signal)]\n    fn {fname}(&self{}) -> ::zbus::Result<()>;\n",
-        if params.is_empty() {
-            String::new()
-        } else {
-            format!(", {}", params.join(", "))
-        }
-    )
+fn proxy_signal(dotted: &str, s: &crate::yaml::Signal) -> ProxySignal {
+    ProxySignal {
+        name: crate::naming::Names::parse("x.Y").rust_method(&s.name),
+        params: s
+            .properties
+            .iter()
+            .map(|p| {
+                let hint = variant_name_for_signal_prop(&s.name, &p.name);
+                ProxyParam {
+                    name: crate::naming::fix_keyword(
+                        &heck::AsSnakeCase(p.name.as_str()).to_string(),
+                    ),
+                    ty: rust_param_type(&p.type_name, dotted, Some(&hint))
+                        .unwrap_or("::zbus::zvariant::OwnedValue".into()),
+                }
+            })
+            .collect(),
+    }
 }
 
 fn emits_attr(p: &crate::yaml::PropField) -> String {
