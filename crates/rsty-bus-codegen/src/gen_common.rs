@@ -25,8 +25,101 @@ pub fn render_common(dotted: &str, iface: &Interface) -> String {
     for (vname, items) in collect_variants(iface) {
         out.push_str(&render_variant_enum(dotted, &vname, &items));
     }
+    for p in &iface.properties {
+        if let Some(d) = render_default_const(dotted, iface, p) {
+            out.push_str(&d);
+        }
+    }
     let _ = names;
     out
+}
+
+/// `pub const DEFAULT_<PROP>` for scalar/enum-typed property defaults.
+fn render_default_const(
+    dotted: &str,
+    iface: &Interface,
+    prop: &crate::yaml::PropField,
+) -> Option<String> {
+    let default = prop.default.as_ref()?;
+    let t = crate::dbus_type::parse(&prop.type_name).ok()?;
+    let ty = rust_type(&prop.type_name, dotted, None, false).ok()?;
+    let expr = default_expr(dotted, iface, &t, default)?;
+    let name = format!("DEFAULT_{}", heck::AsShoutySnakeCase(prop.name.as_str()));
+    Some(format!("pub const {name}: {ty} = {expr};\n\n"))
+}
+
+fn default_expr(
+    dotted: &str,
+    iface: &Interface,
+    t: &DbusType,
+    default: &serde_yaml::Value,
+) -> Option<String> {
+    use serde_yaml::Value as Y;
+    match (t, default) {
+        (DbusType::Boolean, Y::Bool(b)) => Some(b.to_string()),
+        (DbusType::Byte, n)
+        | (DbusType::Int16, n)
+        | (DbusType::UInt16, n)
+        | (DbusType::Int32, n)
+        | (DbusType::UInt32, n)
+        | (DbusType::Int64, n)
+        | (DbusType::UInt64, n)
+        | (DbusType::Size, n)
+        | (DbusType::Ssize, n) => int_default(t, n),
+        (DbusType::Double, Y::Number(n)) => Some(n.to_string()),
+        (DbusType::Double, Y::String(s)) => float_special(s),
+        (DbusType::String, Y::String(s)) => Some(format!("{s:?}")),
+        (DbusType::String, Y::Null) => None,
+        (DbusType::Enum(path), Y::String(s)) => enum_default(dotted, iface, path, s),
+        _ => None,
+    }
+}
+
+fn int_default(t: &DbusType, n: &serde_yaml::Value) -> Option<String> {
+    use serde_yaml::Value as Y;
+    match n {
+        Y::Number(num) => Some(num.to_string()),
+        Y::String(s) => match s.to_ascii_lowercase().as_str() {
+            "maxint" => Some(format!("{}::MAX", int_ty(t)?)),
+            "minint" => Some(format!("{}::MIN", int_ty(t)?)),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
+fn int_ty(t: &DbusType) -> Option<&'static str> {
+    Some(match t {
+        DbusType::Byte => "u8",
+        DbusType::Int16 => "i16",
+        DbusType::UInt16 => "u16",
+        DbusType::Int32 => "i32",
+        DbusType::UInt32 => "u32",
+        DbusType::Int64 => "i64",
+        DbusType::UInt64 => "u64",
+        DbusType::Size => "u64",
+        DbusType::Ssize => "i64",
+        _ => return None,
+    })
+}
+
+fn float_special(s: &str) -> Option<String> {
+    match s.to_ascii_lowercase().as_str() {
+        "nan" => Some("f64::NAN".into()),
+        "infinity" => Some("f64::INFINITY".into()),
+        "-infinity" => Some("f64::NEG_INFINITY".into()),
+        "epsilon" => Some("f64::EPSILON".into()),
+        _ => None,
+    }
+}
+
+fn enum_default(dotted: &str, iface: &Interface, path: &str, value: &str) -> Option<String> {
+    let local = path.strip_prefix("self.")?;
+    let e = iface.enumerations.iter().find(|e| e.name == local)?;
+    let bare = value.rsplit('.').next().unwrap_or(value);
+    let v = e.values.iter().find(|v| v.name == bare)?;
+    let ty = rust_type(&format!("enum[{path}]"), dotted, None, false).ok()?;
+    Some(format!("{ty}::{}", v.name.to_upper_camel_case()))
 }
 
 fn collect_variants(iface: &Interface) -> Vec<(String, Vec<DbusType>)> {
@@ -254,5 +347,68 @@ mod tests {
     fn empty_interface_still_has_name() {
         let code = render_common("x.Y.Z", &Interface::default());
         assert!(code.contains("x.Y.Z"));
+    }
+
+    #[test]
+    fn scalar_defaults() {
+        use serde_yaml::Value as Y;
+        let mut iface = Interface::default();
+        iface.properties.push(crate::yaml::PropField {
+            name: "Enabled".into(),
+            type_name: "boolean".into(),
+            default: Some(Y::Bool(true)),
+            ..Default::default()
+        });
+        iface.properties.push(crate::yaml::PropField {
+            name: "Count".into(),
+            type_name: "uint32".into(),
+            default: Some(Y::Number(42.into())),
+            ..Default::default()
+        });
+        iface.properties.push(crate::yaml::PropField {
+            name: "Max".into(),
+            type_name: "uint64".into(),
+            default: Some(Y::String("maxint".into())),
+            ..Default::default()
+        });
+        iface.properties.push(crate::yaml::PropField {
+            name: "Limit".into(),
+            type_name: "double".into(),
+            default: Some(Y::String("infinity".into())),
+            ..Default::default()
+        });
+        let code = render_common("x.Y.Z", &iface);
+        assert!(code.contains("pub const DEFAULT_ENABLED: bool = true;"));
+        assert!(code.contains("pub const DEFAULT_COUNT: u32 = 42;"));
+        assert!(code.contains("pub const DEFAULT_MAX: u64 = u64::MAX;"));
+        assert!(code.contains("pub const DEFAULT_LIMIT: f64 = f64::INFINITY;"));
+    }
+
+    #[test]
+    fn enum_default_uses_bare_name() {
+        use serde_yaml::Value as Y;
+        let mut iface = Interface::default();
+        iface.enumerations.push(crate::yaml::Enumeration {
+            name: "Mode".into(),
+            description: String::new(),
+            values: vec![
+                crate::yaml::EnumValue {
+                    name: "Off".into(),
+                    description: String::new(),
+                },
+                crate::yaml::EnumValue {
+                    name: "On".into(),
+                    description: String::new(),
+                },
+            ],
+        });
+        iface.properties.push(crate::yaml::PropField {
+            name: "Mode".into(),
+            type_name: "enum[self.Mode]".into(),
+            default: Some(Y::String("Off".into())),
+            ..Default::default()
+        });
+        let code = render_common("x.Y.Z", &iface);
+        assert!(code.contains("pub const DEFAULT_MODE: Mode = Mode::Off;"));
     }
 }
