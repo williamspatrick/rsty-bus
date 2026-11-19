@@ -79,7 +79,18 @@ fn default_expr(
         | (DbusType::UInt64, n)
         | (DbusType::Size, n)
         | (DbusType::Ssize, n) => int_default(t, n),
-        (DbusType::Double, Y::Number(n)) => Some(n.to_string()),
+        (DbusType::Double, Y::Number(n)) => {
+            let f = n.as_f64()?;
+            if f.is_nan() {
+                Some("f64::NAN".into())
+            } else if f == f64::INFINITY {
+                Some("f64::INFINITY".into())
+            } else if f == f64::NEG_INFINITY {
+                Some("f64::NEG_INFINITY".into())
+            } else {
+                Some(n.to_string())
+            }
+        }
         (DbusType::Double, Y::String(s)) => float_special(s),
         (DbusType::Enum(path), Y::String(s)) => enum_default(dotted, iface, path, s),
         _ => None,
