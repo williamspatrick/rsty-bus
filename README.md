@@ -41,6 +41,13 @@ cargo run -p rsty-bus-codegen -- crate --rootdir ../phosphor-dbus-interfaces/yam
 | `enum[..]` | generated enum, D-Bus string `"iface.Enum.Value"`, `Basic` (`'s'`) |
 | top-level `variant[..]` | generated closed enum; nested stays `OwnedValue` |
 
+Each interface also emits `PATH_*` / `SERVICE_*` string consts from its
+`paths`/`service_names` YAML (`PATH_NAMESPACE_PATH`,
+`PATH_NAMESPACE_PATH_ITEM`, `SERVICE_NAME`, …), validated the way sdbusplus
+validates them. `PropertiesProxy`-style batch reads are generated as
+`<Iface>Properties` + `<Iface>ProxyExt::properties()` (one `GetAll` round
+trip), with `rsty_bus::unpack_interface` for `GetManagedObjects` fan-out.
+
 Deviations from the C++ generator, forced by `zbus` trait bounds:
 `set` is `Vec` (no uniqueness enforcement), `dict` is `HashMap`,
 `size`/`ssize` are fixed-width. Enums named `Type`/`Result`/`Error`/

@@ -53,8 +53,9 @@ Reference docs: `../sdbusplus/docs/yaml/interface.md`,
       (D-Bus names are the YAML names), Rust keyword fixup (`type_` etc.).
 - [x] Output layout: one `.rs` per YAML (`sensor/value.rs`,
       `common_errors.rs`, `common_events.rs`), `mod.rs` tree mirroring the
-      YAML tree. `paths`/`service_names` consts deferred; `associations`
-      ignored (as in sdbusplus codegen).
+      YAML tree; `PATH_*`/`SERVICE_*` consts from `paths`/`service_names`
+      (validated like sdbusplus); `associations` ignored (as in sdbusplus
+      codegen).
 - [x] `unixfd`: params/signal args borrow as `Fd<'_>`; properties/returns use
       `OwnedFd`; `unixfd` inside `variant[...]` stays open (`OwnedValue`)
       since `OwnedFd` is neither `Clone` nor convertible.
@@ -119,8 +120,8 @@ Sync `interface.server.{hpp,cpp}.mako` + `property/method/signal.server.*`
 are out of scope. Ports:
 
 - [x] `common`: interface-name const, enums (+ string conversions, `Type`,
-      `Basic`, serde, `TryFrom`) + closed variant enums. Path/service-name
-      consts deferred.
+      `Basic`, serde, `TryFrom`) + closed variant enums + `PATH_*` /
+      `SERVICE_*` consts (validated like sdbusplus).
 - [x] Async server: `#[zbus::interface(...)]` impl with `async` methods,
       property get/set honoring `readonly`/`const`, typed signals via
       `SignalEmitter`. Default bodies return `NotSupported`/`UnknownProperty`.
