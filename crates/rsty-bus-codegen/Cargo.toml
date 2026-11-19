@@ -6,3 +6,10 @@ license = "Apache-2.0"
 description = "zbus code generator for OpenBMC YAML interfaces"
 
 [dependencies]
+anyhow = "1"
+heck = "0.5"
+serde = { version = "1", features = ["derive"] }
+serde_yaml = "0.9"
+
+[dev-dependencies]
+serde_yaml = "0.9"

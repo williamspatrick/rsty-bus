@@ -1,0 +1,109 @@
+use heck::{ToSnakeCase, ToUpperCamelCase};
+
+const RUST_KEYWORDS: &[&str] = &[
+    "as", "break", "const", "continue", "crate", "else", "enum", "extern", "false", "fn", "for",
+    "if", "impl", "in", "let", "loop", "match", "mod", "move", "mut", "pub", "ref", "return",
+    "self", "static", "struct", "super", "trait", "true", "type", "unsafe", "use", "where",
+    "while", "async", "await", "dyn", "abstract", "become", "box", "do", "final", "macro",
+    "override", "priv", "typeof", "unsized", "virtual", "yield", "try", "union", "self",
+];
+
+/// Dotted D-Bus name split into namespace path and class.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Names {
+    pub namespaces: Vec<String>,
+    pub classname: String,
+}
+
+impl Names {
+    pub fn parse(dotted: &str) -> Self {
+        let mut parts: Vec<String> = dotted.split('.').map(str::to_string).collect();
+        let classname = parts.pop().unwrap_or_else(|| "Unnamed".to_string());
+        Self {
+            namespaces: parts,
+            classname,
+        }
+    }
+
+    pub fn module_path(&self) -> String {
+        self.namespaces
+            .iter()
+            .map(|n| n.to_snake_case())
+            .collect::<Vec<_>>()
+            .join("::")
+    }
+
+    pub fn rust_type(&self) -> String {
+        self.classname.to_upper_camel_case()
+    }
+
+    pub fn rust_field(&self, name: &str) -> String {
+        fix_keyword(&name.to_snake_case())
+    }
+
+    pub fn rust_method(&self, name: &str) -> String {
+        fix_keyword(&name.to_snake_case())
+    }
+}
+
+pub fn bus_name_to_module(dotted: &str) -> String {
+    dotted
+        .split('.')
+        .map(|s| s.to_snake_case())
+        .collect::<Vec<_>>()
+        .join("::")
+}
+
+pub fn fix_keyword(s: &str) -> String {
+    if RUST_KEYWORDS.contains(&s) {
+        format!("{s}_")
+    } else {
+        s.to_string()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn splits_namespace_and_class() {
+        let n = Names::parse("xyz.openbmc_project.Sensor.Value");
+        assert_eq!(n.classname, "Value");
+        assert_eq!(n.namespaces.len(), 3);
+    }
+
+    #[test]
+    fn module_path_snakes() {
+        let n = Names::parse("xyz.openbmc_project.Sensor.Value");
+        assert_eq!(n.module_path(), "xyz::openbmc_project::sensor");
+    }
+
+    #[test]
+    fn camel_names_lowered() {
+        let n = Names::parse("x.Y");
+        assert_eq!(n.rust_field("MaxValue"), "max_value");
+        assert_eq!(n.rust_method("StartUpdate"), "start_update");
+    }
+
+    #[test]
+    fn keywords_escaped() {
+        assert_eq!(fix_keyword("type"), "type_");
+        assert_eq!(fix_keyword("self"), "self_");
+        assert_eq!(fix_keyword("value"), "value");
+    }
+
+    #[test]
+    fn acronym_method() {
+        let n = Names::parse("x.Y");
+        assert_eq!(n.rust_method("MACAddress"), "mac_address");
+    }
+
+    #[test]
+    fn dotted_module() {
+        assert_eq!(
+            bus_name_to_module("xyz.openbmc_project.Sensor"),
+            "xyz::openbmc_project::sensor"
+        );
+    }
+}
