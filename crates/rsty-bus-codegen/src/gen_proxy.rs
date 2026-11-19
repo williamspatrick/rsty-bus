@@ -11,7 +11,7 @@ pub fn render_proxy(dotted: &str, iface: &Interface) -> String {
     let names = Names::parse(dotted);
     let trait_name = format!("{}Proxy", names.classname.to_upper_camel_case());
     let mut out = String::new();
-    out.push_str(&format!("//! Async proxy for `{dotted}`.\n"));
+    out.push_str(&format!("// Async proxy for `{dotted}`.\n"));
     out.push_str(&format!(
         "#[::zbus::proxy(interface = \"{dotted}\", assume_defaults = true)]\n"
     ));

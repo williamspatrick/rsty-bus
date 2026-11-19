@@ -5,7 +5,7 @@ use heck::ToUpperCamelCase;
 pub fn render_errors(dotted: &str, errors: &[ErrorEntry]) -> String {
     let prefix = dotted;
     let mut out = String::new();
-    out.push_str(&format!("//! Errors for `{dotted}`.\n"));
+    out.push_str(&format!("// Errors for `{dotted}`.\n"));
     out.push_str(&format!(
         "#[derive(Debug, ::zbus::DBusError)]\n#[zbus(prefix = \"{prefix}\")]\n"
     ));
@@ -24,7 +24,7 @@ pub fn render_errors(dotted: &str, errors: &[ErrorEntry]) -> String {
 /// Render `*.events.yaml` errors/events as raisable `DBusError` types.
 pub fn render_events(dotted: &str, events: &EventFile) -> String {
     let mut out = String::new();
-    out.push_str(&format!("//! Events for `{dotted}`.\n"));
+    out.push_str(&format!("// Events for `{dotted}`.\n"));
     out.push_str(&format!(
         "#[derive(Debug, ::zbus::DBusError)]\n#[zbus(prefix = \"{dotted}\")]\n"
     ));

@@ -8,7 +8,7 @@ use crate::yaml::Interface;
 /// Render the async `#[interface]` server impl for one interface.
 pub fn render_server(dotted: &str, iface: &Interface, struct_name: &str) -> String {
     let mut out = String::new();
-    out.push_str(&format!("//! Async server for `{dotted}`.\n"));
+    out.push_str(&format!("// Async server for `{dotted}`.\n"));
     out.push_str(&format!("#[::zbus::interface(name = \"{dotted}\")]\n"));
     out.push_str(&format!("impl {struct_name} {{\n"));
     for m in &iface.methods {
