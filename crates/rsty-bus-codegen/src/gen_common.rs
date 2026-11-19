@@ -112,14 +112,27 @@ fn render_variant_enum(_iface: &str, name: &str, items: &[DbusType]) -> String {
         "        let v = <::zbus::zvariant::OwnedValue as ::serde::Deserialize>::deserialize(d)?;\n        <Self as ::std::convert::TryFrom<::zbus::zvariant::OwnedValue>>::try_from(v).map_err(::serde::de::Error::custom)\n    }\n}\n\n"
     );
     out.push_str(&format!("impl ::std::convert::TryFrom<::zbus::zvariant::OwnedValue> for {name} {{\n    type Error = ::zbus::zvariant::Error;\n    fn try_from(v: ::zbus::zvariant::OwnedValue) -> ::std::result::Result<Self, ::zbus::zvariant::Error> {{\n"));
+    let mut open_fallthrough: Option<String> = None;
     for (case, ty) in &cases {
+        if ty == "::zbus::zvariant::OwnedValue" {
+            // Infallible: only the first open member can be a fallthrough.
+            if open_fallthrough.is_none() {
+                open_fallthrough = Some(case.clone());
+            }
+            continue;
+        }
         out.push_str(&format!(
             "        if let ::std::result::Result::Ok(x) = <{ty} as ::std::convert::TryFrom<::zbus::zvariant::OwnedValue>>::try_from(v.clone()) {{ return ::std::result::Result::Ok({name}::{case}(x)); }}\n"
         ));
     }
-    out.push_str(
-        "        ::std::result::Result::Err(::zbus::zvariant::Error::IncorrectType)\n    }\n}\n\n",
-    );
+    match open_fallthrough {
+        Some(case) => out.push_str(&format!(
+            "        ::std::result::Result::Ok({name}::{case}(v))\n    }}\n}}\n\n"
+        )),
+        None => out.push_str(
+            "        ::std::result::Result::Err(::zbus::zvariant::Error::IncorrectType)\n    }\n}\n\n",
+        ),
+    }
     out
 }
 
