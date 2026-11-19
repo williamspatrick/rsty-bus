@@ -108,9 +108,10 @@ except where D-Bus itself is untyped. Prefer generated enums/structs over
       `maxint`, `f64::NAN`/`INFINITY`/`EPSILON`, `&str` strings, local-enum
       values). Complex defaults (containers, paths) have no const form.
 - [x] Per-interface `<Iface>Properties` struct + `TryFrom<HashMap<String,
-      OwnedValue>>` (missing keys fall back to YAML defaults, wrong types
-      error, unknown keys ignored) + `<Iface>ProxyExt::properties()` one-shot
-      `GetAll`; `rsty_bus::unpack_interface` for `GetManagedObjects` fan-out.
+      OwnedValue>>` (missing keys fall back to YAML defaults, wrong types and
+      missing keys error naming the property; unknown keys ignored) +
+      `<Iface>ProxyExt::properties()` one-shot `GetAll`;
+      `rsty_bus::unpack_interface` for `GetManagedObjects` fan-out.
 
 ## 4. Codegen templates (port of async `templates/*.mako` only)
 
