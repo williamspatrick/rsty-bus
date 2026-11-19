@@ -36,7 +36,7 @@ fn render_method(dotted: &str, m: &crate::yaml::Method) -> String {
         let t = rust_param_type(&p.type_name, dotted, Some(&hint))
             .unwrap_or("::zbus::zvariant::OwnedValue".into());
         let n = crate::naming::fix_keyword(&heck::AsSnakeCase(p.name.as_str()).to_string());
-        params.push(format!("{n}: {t}"));
+        params.push(format!("_{n}: {t}"));
     }
     let ret = match m.returns.len() {
         0 => "()".to_string(),
