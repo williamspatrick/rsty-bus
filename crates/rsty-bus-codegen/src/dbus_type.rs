@@ -101,13 +101,15 @@ fn leaf(s: &str, rest: Option<&str>, t: DbusType) -> Result<DbusType> {
 
 fn split_head(s: &str) -> (&str, Option<&str>) {
     match s.find('[') {
-        Some(i) => (&s[..i], Some(&s[i..])),
+        Some(i) => (s[..i].trim(), Some(&s[i..])),
         None => (s, None),
     }
 }
 
 fn bracket_args(s: &str, rest: Option<&str>) -> Result<Vec<String>> {
-    let r = rest.ok_or_else(|| anyhow::anyhow!("missing brackets: {s}"))?;
+    let r = rest
+        .ok_or_else(|| anyhow::anyhow!("missing brackets: {s}"))?
+        .trim();
     if !r.ends_with(']') {
         bail!("unbalanced brackets: {s}");
     }
@@ -220,5 +222,21 @@ mod tests {
     #[test]
     fn rejects_unbalanced() {
         assert!(parse("array[string").is_err());
+    }
+
+    #[test]
+    fn tolerates_surrounding_whitespace() {
+        assert_eq!(
+            parse("enum [self.SystemImpact]").unwrap(),
+            DbusType::Enum("self.SystemImpact".into())
+        );
+        assert_eq!(
+            parse("dict[ string , uint32 ]").unwrap(),
+            DbusType::Dict(Box::new(DbusType::String), Box::new(DbusType::UInt32))
+        );
+        assert_eq!(
+            parse("  array[string]  ").unwrap(),
+            DbusType::Array(Box::new(DbusType::String))
+        );
     }
 }

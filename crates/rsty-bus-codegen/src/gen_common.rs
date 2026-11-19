@@ -5,26 +5,25 @@ use crate::rust_type::{
     variant_name_for_return, variant_name_for_signal_prop,
 };
 use crate::yaml::Interface;
+use anyhow::Result;
 use askama::Template;
 use heck::ToUpperCamelCase;
 
 /// Render the shared `common` module for one interface.
-pub fn render_common(dotted: &str, iface: &Interface) -> String {
+pub fn render_common(dotted: &str, iface: &Interface) -> Result<String> {
     let names = Names::parse(dotted);
-    let mut out = String::new();
-    out.push_str(&format!("//! Common types for `{dotted}`.\n"));
-    out.push_str(&format!(
-        "pub const INTERFACE_NAME: &str = \"{dotted}\";\n\n"
-    ));
+    let mut out = format!(
+        "//! Common types for `{dotted}`.\npub const INTERFACE_NAME: &str = \"{dotted}\";\n\n"
+    );
     for e in &iface.enumerations {
         out.push_str(&render_enum(
             dotted,
             &e.name,
             &e.values.iter().map(|v| v.name.as_str()).collect::<Vec<_>>(),
-        ));
+        )?);
     }
     for (vname, items) in collect_variants(iface) {
-        out.push_str(&render_variant_enum(dotted, &vname, &items));
+        out.push_str(&render_variant_enum(dotted, &vname, &items)?);
     }
     for p in &iface.properties {
         if let Some(d) = render_default_const(dotted, iface, p) {
@@ -32,7 +31,7 @@ pub fn render_common(dotted: &str, iface: &Interface) -> String {
         }
     }
     let _ = names;
-    out
+    Ok(out)
 }
 
 /// `pub const DEFAULT_<PROP>` for scalar/enum-typed property defaults.
@@ -171,7 +170,7 @@ fn collect_variants(iface: &Interface) -> Vec<(String, Vec<DbusType>)> {
     out
 }
 
-fn render_variant_enum(_iface: &str, name: &str, items: &[DbusType]) -> String {
+fn render_variant_enum(_iface: &str, name: &str, items: &[DbusType]) -> Result<String> {
     #[derive(askama::Template)]
     #[template(path = "variant.txt")]
     struct VariantTemplate {
@@ -193,10 +192,9 @@ fn render_variant_enum(_iface: &str, name: &str, items: &[DbusType]) -> String {
         let case = variant_case_name(t, i);
         let ty = if matches!(t, DbusType::UnixFd) {
             // Owned fds are neither Clone nor convertible; keep this member open.
-            "::zbus::zvariant::OwnedValue".into()
+            "::zbus::zvariant::OwnedValue".to_string()
         } else {
-            rust_type(&dbus_type_to_yaml(t), _iface, None, false)
-                .unwrap_or("::zbus::zvariant::OwnedValue".into())
+            rust_type(&dbus_type_to_yaml(t), _iface, None, false)?
         };
         cases.push(VariantCase { case, ty });
     }
@@ -220,7 +218,7 @@ fn render_variant_enum(_iface: &str, name: &str, items: &[DbusType]) -> String {
         open_case,
     }
     .render()
-    .expect("variant template renders")
+    .map_err(|e| anyhow::anyhow!("{e}"))
 }
 
 fn dbus_type_to_yaml(t: &DbusType) -> String {
@@ -255,7 +253,7 @@ fn dbus_type_to_yaml(t: &DbusType) -> String {
     }
 }
 
-fn render_enum(iface: &str, enum_name: &str, values: &[&str]) -> String {
+fn render_enum(iface: &str, enum_name: &str, values: &[&str]) -> Result<String> {
     #[derive(askama::Template)]
     #[template(path = "enum.txt")]
     struct EnumTemplate<'a> {
@@ -283,7 +281,7 @@ fn render_enum(iface: &str, enum_name: &str, values: &[&str]) -> String {
             .collect(),
     }
     .render()
-    .expect("enum template renders")
+    .map_err(|e| anyhow::anyhow!("{e}"))
 }
 
 #[cfg(test)]
@@ -307,7 +305,7 @@ mod tests {
                 },
             ],
         });
-        let code = render_common("xyz.openbmc_project.Sensor.Value", &iface);
+        let code = render_common("xyz.openbmc_project.Sensor.Value", &iface).unwrap();
         assert!(code.contains("pub enum Unit"));
         assert!(code.contains("xyz.openbmc_project.Sensor.Value.Unit.Watts"));
         assert!(code.contains("INTERFACE_NAME"));
@@ -315,7 +313,7 @@ mod tests {
 
     #[test]
     fn empty_interface_still_has_name() {
-        let code = render_common("x.Y.Z", &Interface::default());
+        let code = render_common("x.Y.Z", &Interface::default()).unwrap();
         assert!(code.contains("x.Y.Z"));
     }
 
@@ -353,7 +351,7 @@ mod tests {
             default: Some(Y::String("hi".into())),
             ..Default::default()
         });
-        let code = render_common("x.Y.Z", &iface);
+        let code = render_common("x.Y.Z", &iface).unwrap();
         assert!(code.contains("pub const DEFAULT_ENABLED: bool = true;"));
         assert!(code.contains("pub const DEFAULT_COUNT: u32 = 42;"));
         assert!(code.contains("pub const DEFAULT_MAX: u64 = u64::MAX;"));
@@ -385,7 +383,7 @@ mod tests {
             default: Some(Y::String("Off".into())),
             ..Default::default()
         });
-        let code = render_common("x.Y.Z", &iface);
+        let code = render_common("x.Y.Z", &iface).unwrap();
         assert!(code.contains("pub const DEFAULT_MODE: Mode = Mode::Off;"));
     }
 }

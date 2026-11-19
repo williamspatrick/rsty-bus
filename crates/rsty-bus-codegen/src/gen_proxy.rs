@@ -4,6 +4,7 @@ use crate::rust_type::{
     variant_name_for_return, variant_name_for_signal_prop,
 };
 use crate::yaml::Interface;
+use anyhow::Result;
 use askama::Template;
 use heck::ToUpperCamelCase;
 
@@ -45,7 +46,7 @@ struct ProxySignal {
 }
 
 /// Render the async `#[proxy]` client for one interface.
-pub fn render_proxy(dotted: &str, iface: &Interface) -> String {
+pub fn render_proxy(dotted: &str, iface: &Interface) -> Result<String> {
     let names = Names::parse(dotted);
     ProxyTemplate {
         dotted: dotted.to_string(),
@@ -54,41 +55,39 @@ pub fn render_proxy(dotted: &str, iface: &Interface) -> String {
             .methods
             .iter()
             .map(|m| proxy_method(dotted, m))
-            .collect(),
+            .collect::<Result<_>>()?,
         props: iface
             .properties
             .iter()
             .map(|p| proxy_prop(dotted, p))
-            .collect(),
+            .collect::<Result<_>>()?,
         signals: iface
             .signals
             .iter()
             .map(|s| proxy_signal(dotted, s))
-            .collect(),
+            .collect::<Result<_>>()?,
     }
     .render()
-    .expect("proxy template renders")
+    .map_err(|e| anyhow::anyhow!("{e}"))
 }
 
-fn proxy_method(dotted: &str, m: &crate::yaml::Method) -> ProxyMethod {
-    let params = m
+fn proxy_method(dotted: &str, m: &crate::yaml::Method) -> Result<ProxyMethod> {
+    let params: Vec<ProxyParam> = m
         .parameters
         .iter()
         .map(|p| {
             let hint = variant_name_for_param(&m.name, &p.name);
-            ProxyParam {
+            Ok(ProxyParam {
                 name: crate::naming::fix_keyword(&heck::AsSnakeCase(p.name.as_str()).to_string()),
-                ty: rust_param_type(&p.type_name, dotted, Some(&hint))
-                    .unwrap_or("::zbus::zvariant::OwnedValue".into()),
-            }
+                ty: rust_param_type(&p.type_name, dotted, Some(&hint))?,
+            })
         })
-        .collect();
+        .collect::<Result<_>>()?;
     let ret = match m.returns.len() {
         0 => "()".to_string(),
         1 => {
             let hint = variant_name_for_return(&m.name, 0);
-            rust_type(&m.returns[0].type_name, dotted, Some(&hint), false)
-                .unwrap_or("::zbus::zvariant::OwnedValue".into())
+            rust_type(&m.returns[0].type_name, dotted, Some(&hint), false)?
         }
         _ => {
             let parts: Vec<_> = m
@@ -98,52 +97,48 @@ fn proxy_method(dotted: &str, m: &crate::yaml::Method) -> ProxyMethod {
                 .map(|(i, r)| {
                     let hint = variant_name_for_return(&m.name, i);
                     rust_type(&r.type_name, dotted, Some(&hint), false)
-                        .unwrap_or("::zbus::zvariant::OwnedValue".into())
                 })
-                .collect();
+                .collect::<Result<_>>()?;
             format!("({})", parts.join(", "))
         }
     };
-    ProxyMethod {
+    Ok(ProxyMethod {
         name: crate::naming::Names::parse("x.Y").rust_method(&m.name),
         dbus_name: m.name.clone(),
         params,
         ret,
         no_reply: m.flags.iter().any(|f| f == "no_reply"),
-    }
+    })
 }
 
-fn proxy_prop(dotted: &str, p: &crate::yaml::PropField) -> ProxyProp {
+fn proxy_prop(dotted: &str, p: &crate::yaml::PropField) -> Result<ProxyProp> {
     let hint = variant_name_for_property(&p.name);
-    ProxyProp {
+    Ok(ProxyProp {
         name: crate::naming::Names::parse("x.Y").rust_method(&p.name),
         dbus_name: p.name.clone(),
-        ty: rust_type(&p.type_name, dotted, Some(&hint), false)
-            .unwrap_or("::zbus::zvariant::OwnedValue".into()),
+        ty: rust_type(&p.type_name, dotted, Some(&hint), false)?,
         setter: !p.flags.iter().any(|f| f == "readonly" || f == "const"),
         emits: emits_attr(p),
-    }
+    })
 }
 
-fn proxy_signal(dotted: &str, s: &crate::yaml::Signal) -> ProxySignal {
-    ProxySignal {
+fn proxy_signal(dotted: &str, s: &crate::yaml::Signal) -> Result<ProxySignal> {
+    let params: Vec<ProxyParam> = s
+        .properties
+        .iter()
+        .map(|p| {
+            let hint = variant_name_for_signal_prop(&s.name, &p.name);
+            Ok(ProxyParam {
+                name: crate::naming::fix_keyword(&heck::AsSnakeCase(p.name.as_str()).to_string()),
+                ty: rust_param_type(&p.type_name, dotted, Some(&hint))?,
+            })
+        })
+        .collect::<Result<_>>()?;
+    Ok(ProxySignal {
         name: crate::naming::Names::parse("x.Y").rust_method(&s.name),
         dbus_name: s.name.clone(),
-        params: s
-            .properties
-            .iter()
-            .map(|p| {
-                let hint = variant_name_for_signal_prop(&s.name, &p.name);
-                ProxyParam {
-                    name: crate::naming::fix_keyword(
-                        &heck::AsSnakeCase(p.name.as_str()).to_string(),
-                    ),
-                    ty: rust_param_type(&p.type_name, dotted, Some(&hint))
-                        .unwrap_or("::zbus::zvariant::OwnedValue".into()),
-                }
-            })
-            .collect(),
-    }
+        params,
+    })
 }
 
 fn emits_attr(p: &crate::yaml::PropField) -> String {
@@ -174,7 +169,7 @@ mod tests {
             type_name: "double".into(),
             ..Default::default()
         });
-        let code = render_proxy("x.Y.Z", &iface);
+        let code = render_proxy("x.Y.Z", &iface).unwrap();
         assert!(code.contains("start_update"));
         assert!(code.contains("fn value("));
         assert!(code.contains("fn set_value("));
@@ -189,7 +184,7 @@ mod tests {
             flags: vec!["readonly".into()],
             ..Default::default()
         });
-        let code = render_proxy("x.Y.Z", &iface);
+        let code = render_proxy("x.Y.Z", &iface).unwrap();
         assert!(!code.contains("set_value"));
     }
 
@@ -202,7 +197,7 @@ mod tests {
             flags: vec!["const".into()],
             ..Default::default()
         });
-        let code = render_proxy("x.Y.Z", &iface);
+        let code = render_proxy("x.Y.Z", &iface).unwrap();
         assert!(code.contains("emits_changed_signal = \"const\""));
     }
 }

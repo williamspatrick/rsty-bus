@@ -65,11 +65,11 @@ fn run_single(rootdir: PathBuf, kind: Kind, process: Process, item: &str) -> Res
     match (kind, process) {
         (Kind::Interface, Process::Common) => {
             let (_, iface) = rsty_bus_codegen::yaml::load_interface(&rootdir, item)?;
-            Ok(rsty_bus_codegen::gen_common::render_common(item, &iface))
+            Ok(rsty_bus_codegen::gen_common::render_common(item, &iface)?)
         }
         (Kind::Interface, Process::Proxy) => {
             let (_, iface) = rsty_bus_codegen::yaml::load_interface(&rootdir, item)?;
-            Ok(rsty_bus_codegen::gen_proxy::render_proxy(item, &iface))
+            Ok(rsty_bus_codegen::gen_proxy::render_proxy(item, &iface)?)
         }
         (Kind::Interface, Process::Aserver) => {
             let (_, iface) = rsty_bus_codegen::yaml::load_interface(&rootdir, item)?;
@@ -81,7 +81,7 @@ fn run_single(rootdir: PathBuf, kind: Kind, process: Process, item: &str) -> Res
                 item,
                 &iface,
                 &struct_name,
-            ))
+            )?)
         }
         (Kind::Error, Process::Error) => {
             let errors = rsty_bus_codegen::yaml::load_errors(&rootdir, item)?;

@@ -23,22 +23,23 @@ fn generated_matches_fixture() {
         rsty_bus_codegen::yaml::load_interface(&root, "com.example.Calculator").unwrap();
     let expected = std::fs::read_to_string(root.join("calculator_gen.rs")).unwrap();
     let mut actual = String::new();
-    actual.push_str(&rsty_bus_codegen::gen_common::render_common(
-        "com.example.Calculator",
-        &iface,
-    ));
+    actual.push_str(
+        &rsty_bus_codegen::gen_common::render_common("com.example.Calculator", &iface).unwrap(),
+    );
     actual.push('\n');
-    actual.push_str(&rsty_bus_codegen::gen_proxy::render_proxy(
-        "com.example.Calculator",
-        &iface,
-    ));
+    actual.push_str(
+        &rsty_bus_codegen::gen_proxy::render_proxy("com.example.Calculator", &iface).unwrap(),
+    );
     actual.push('\n');
     actual.push_str("pub struct CalculatorServer;\n");
-    actual.push_str(&rsty_bus_codegen::gen_server::render_server(
-        "com.example.Calculator",
-        &iface,
-        "CalculatorServer",
-    ));
+    actual.push_str(
+        &rsty_bus_codegen::gen_server::render_server(
+            "com.example.Calculator",
+            &iface,
+            "CalculatorServer",
+        )
+        .unwrap(),
+    );
     assert_eq!(actual, expected);
 }
 

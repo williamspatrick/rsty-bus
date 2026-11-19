@@ -4,6 +4,7 @@ use crate::rust_type::{
     variant_name_for_return, variant_name_for_signal_prop,
 };
 use crate::yaml::Interface;
+use anyhow::Result;
 use askama::Template;
 
 #[derive(Template)]
@@ -45,13 +46,13 @@ struct ServerSignal {
 }
 
 /// Render the async `#[interface]` server impl for one interface.
-pub fn render_server(dotted: &str, iface: &Interface, struct_name: &str) -> String {
+pub fn render_server(dotted: &str, iface: &Interface, struct_name: &str) -> Result<String> {
     let mut getters = Vec::new();
     let mut setters = Vec::new();
     for p in &iface.properties {
-        getters.push(server_prop(dotted, p));
+        getters.push(server_prop(dotted, p)?);
         if !p.flags.iter().any(|f| f == "readonly" || f == "const") {
-            setters.push(server_prop(dotted, p));
+            setters.push(server_prop(dotted, p)?);
         }
     }
     ServerTemplate {
@@ -61,38 +62,36 @@ pub fn render_server(dotted: &str, iface: &Interface, struct_name: &str) -> Stri
             .methods
             .iter()
             .map(|m| server_method(dotted, m))
-            .collect(),
+            .collect::<Result<_>>()?,
         getters,
         setters,
         signals: iface
             .signals
             .iter()
             .map(|s| server_signal(dotted, s))
-            .collect(),
+            .collect::<Result<_>>()?,
     }
     .render()
-    .expect("server template renders")
+    .map_err(|e| anyhow::anyhow!("{e}"))
 }
 
-fn server_method(dotted: &str, m: &crate::yaml::Method) -> ServerMethod {
-    let params = m
+fn server_method(dotted: &str, m: &crate::yaml::Method) -> Result<ServerMethod> {
+    let params: Vec<ServerParam> = m
         .parameters
         .iter()
         .map(|p| {
             let hint = variant_name_for_param(&m.name, &p.name);
-            ServerParam {
+            Ok(ServerParam {
                 name: crate::naming::fix_keyword(&heck::AsSnakeCase(p.name.as_str()).to_string()),
-                ty: rust_param_type(&p.type_name, dotted, Some(&hint))
-                    .unwrap_or("::zbus::zvariant::OwnedValue".into()),
-            }
+                ty: rust_param_type(&p.type_name, dotted, Some(&hint))?,
+            })
         })
-        .collect();
+        .collect::<Result<_>>()?;
     let ret = match m.returns.len() {
         0 => "()".to_string(),
         1 => {
             let hint = variant_name_for_return(&m.name, 0);
-            rust_type(&m.returns[0].type_name, dotted, Some(&hint), false)
-                .unwrap_or("::zbus::zvariant::OwnedValue".into())
+            rust_type(&m.returns[0].type_name, dotted, Some(&hint), false)?
         }
         _ => {
             let parts: Vec<_> = m
@@ -102,9 +101,8 @@ fn server_method(dotted: &str, m: &crate::yaml::Method) -> ServerMethod {
                 .map(|(i, r)| {
                     let hint = variant_name_for_return(&m.name, i);
                     rust_type(&r.type_name, dotted, Some(&hint), false)
-                        .unwrap_or("::zbus::zvariant::OwnedValue".into())
                 })
-                .collect();
+                .collect::<Result<Vec<_>>>()?;
             format!("({})", parts.join(", "))
         }
     };
@@ -125,46 +123,43 @@ fn server_method(dotted: &str, m: &crate::yaml::Method) -> ServerMethod {
     } else {
         (false, String::new())
     };
-    ServerMethod {
+    Ok(ServerMethod {
         name: Names::parse("x.Y").rust_method(&m.name),
         dbus_name: m.name.clone(),
         params,
         ret,
         has_out,
         out_args_joined,
-    }
+    })
 }
 
-fn server_prop(dotted: &str, p: &crate::yaml::PropField) -> ServerProp {
+fn server_prop(dotted: &str, p: &crate::yaml::PropField) -> Result<ServerProp> {
     let hint = variant_name_for_property(&p.name);
-    ServerProp {
+    Ok(ServerProp {
         name: Names::parse("x.Y").rust_method(&p.name),
-        ty: rust_type(&p.type_name, dotted, Some(&hint), false)
-            .unwrap_or("::zbus::zvariant::OwnedValue".into()),
-        emits: emits_attr(p),
         dbus_name: p.name.clone(),
-    }
+        ty: rust_type(&p.type_name, dotted, Some(&hint), false)?,
+        emits: emits_attr(p),
+    })
 }
 
-fn server_signal(dotted: &str, s: &crate::yaml::Signal) -> ServerSignal {
-    ServerSignal {
+fn server_signal(dotted: &str, s: &crate::yaml::Signal) -> Result<ServerSignal> {
+    let params: Vec<ServerParam> = s
+        .properties
+        .iter()
+        .map(|p| {
+            let hint = variant_name_for_signal_prop(&s.name, &p.name);
+            Ok(ServerParam {
+                name: crate::naming::fix_keyword(&heck::AsSnakeCase(p.name.as_str()).to_string()),
+                ty: rust_param_type(&p.type_name, dotted, Some(&hint))?,
+            })
+        })
+        .collect::<Result<_>>()?;
+    Ok(ServerSignal {
         name: Names::parse("x.Y").rust_method(&s.name),
         dbus_name: s.name.clone(),
-        params: s
-            .properties
-            .iter()
-            .map(|p| {
-                let hint = variant_name_for_signal_prop(&s.name, &p.name);
-                ServerParam {
-                    name: crate::naming::fix_keyword(
-                        &heck::AsSnakeCase(p.name.as_str()).to_string(),
-                    ),
-                    ty: rust_param_type(&p.type_name, dotted, Some(&hint))
-                        .unwrap_or("::zbus::zvariant::OwnedValue".into()),
-                }
-            })
-            .collect(),
-    }
+        params,
+    })
 }
 
 fn emits_attr(p: &crate::yaml::PropField) -> String {
@@ -188,7 +183,7 @@ mod tests {
             name: "Reset".into(),
             ..Default::default()
         });
-        let code = render_server("x.Y.Z", &iface, "MyServer");
+        let code = render_server("x.Y.Z", &iface, "MyServer").unwrap();
         assert!(code.contains("impl MyServer"));
         assert!(code.contains("async fn reset"));
         assert!(code.contains("x.Y.Z"));
@@ -203,7 +198,7 @@ mod tests {
             flags: vec!["readonly".into()],
             ..Default::default()
         });
-        let code = render_server("x.Y.Z", &iface, "S");
+        let code = render_server("x.Y.Z", &iface, "S").unwrap();
         assert!(code.contains("async fn value"));
         assert!(!code.contains("set_value"));
     }

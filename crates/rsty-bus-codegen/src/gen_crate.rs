@@ -121,16 +121,16 @@ pub fn generate_crate(rootdir: &Path, outdir: &Path, crate_name: &str) -> Result
             heck::AsUpperCamelCase(dotted.rsplit('.').next().unwrap_or("Iface"))
         );
         let mut code = String::new();
-        code.push_str(&crate::gen_common::render_common(dotted, &iface));
+        code.push_str(&crate::gen_common::render_common(dotted, &iface)?);
         code.push('\n');
-        code.push_str(&crate::gen_proxy::render_proxy(dotted, &iface));
+        code.push_str(&crate::gen_proxy::render_proxy(dotted, &iface)?);
         code.push('\n');
         code.push_str(&format!("pub struct {struct_name};\n"));
         code.push_str(&crate::gen_server::render_server(
             dotted,
             &iface,
             &struct_name,
-        ));
+        )?);
         std::fs::write(&full, code)?;
         register(&mut modules, &mut lib_mods, &rel);
     }
@@ -305,10 +305,12 @@ mod tests {
             Path::new("/home/apwillia/local/sync/openbmc-sources/phosphor-dbus-interfaces/yaml");
         let (_, iface) =
             crate::yaml::load_interface(root, "xyz.openbmc_project.Common.Threshold").unwrap();
-        let proxy = crate::gen_proxy::render_proxy("xyz.openbmc_project.Common.Threshold", &iface);
+        let proxy =
+            crate::gen_proxy::render_proxy("xyz.openbmc_project.Common.Threshold", &iface).unwrap();
         assert!(proxy.contains("HashMap<TypeEnum,"));
         let common =
-            crate::gen_common::render_common("xyz.openbmc_project.Common.Threshold", &iface);
+            crate::gen_common::render_common("xyz.openbmc_project.Common.Threshold", &iface)
+                .unwrap();
         assert!(common.contains("pub enum TypeEnum"));
         assert!(common.contains("impl ::zbus::zvariant::Basic for TypeEnum"));
     }
@@ -320,7 +322,8 @@ mod tests {
         let (_, iface) =
             crate::yaml::load_interface(root, "xyz.openbmc_project.VirtualMedia.Legacy").unwrap();
         let common =
-            crate::gen_common::render_common("xyz.openbmc_project.VirtualMedia.Legacy", &iface);
+            crate::gen_common::render_common("xyz.openbmc_project.VirtualMedia.Legacy", &iface)
+                .unwrap();
         assert!(common.contains("MountFileDescriptorVariant"));
         assert!(common.contains("OwnedValue"));
     }
@@ -331,7 +334,8 @@ mod tests {
             Path::new("/home/apwillia/local/sync/openbmc-sources/phosphor-dbus-interfaces/yaml");
         let (_, iface) =
             crate::yaml::load_interface(root, "xyz.openbmc_project.Software.Update").unwrap();
-        let proxy = crate::gen_proxy::render_proxy("xyz.openbmc_project.Software.Update", &iface);
+        let proxy =
+            crate::gen_proxy::render_proxy("xyz.openbmc_project.Software.Update", &iface).unwrap();
         assert!(proxy.contains("Fd<'_>"));
     }
 }
