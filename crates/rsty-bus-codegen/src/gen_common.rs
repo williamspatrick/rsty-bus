@@ -147,13 +147,13 @@ fn render_enum(iface: &str, enum_name: &str, values: &[&str]) -> String {
         "impl ::zbus::zvariant::Type for {ty} {{\n    const SIGNATURE: &'static ::zbus::zvariant::Signature = &::zbus::zvariant::Signature::Str;\n}}\n\n"
     ));
     out.push_str(&format!(
-        "impl<'a> ::std::convert::TryFrom<::zbus::zvariant::Value<'a>> for {ty} {{\n    type Error = ::zbus::zvariant::Error;\n    fn try_from(v: ::zbus::zvariant::Value<'a>) -> Result<Self, Self::Error> {{\n        match v {{\n            ::zbus::zvariant::Value::Str(s) => Self::from_str(&s).ok_or(::zbus::zvariant::Error::IncorrectType),\n            _ => Err(::zbus::zvariant::Error::IncorrectType),\n        }}\n    }}\n}}\n\n"
+        "impl<'a> ::std::convert::TryFrom<::zbus::zvariant::Value<'a>> for {ty} {{\n    type Error = ::zbus::zvariant::Error;\n    fn try_from(v: ::zbus::zvariant::Value<'a>) -> ::std::result::Result<Self, Self::Error> {{\n        match v {{\n            ::zbus::zvariant::Value::Str(s) => Self::from_str(&s).ok_or(::zbus::zvariant::Error::IncorrectType),\n            _ => Err(::zbus::zvariant::Error::IncorrectType),\n        }}\n    }}\n}}\n\n"
     ));
     out.push_str(&format!(
-        "impl ::serde::Serialize for {ty} {{\n    fn serialize<S: ::serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {{\n        s.serialize_str(self.as_str())\n    }}\n}}\n\n"
+        "impl ::serde::Serialize for {ty} {{\n    fn serialize<S: ::serde::Serializer>(&self, s: S) -> ::std::result::Result<S::Ok, S::Error> {{\n        s.serialize_str(self.as_str())\n    }}\n}}\n\n"
     ));
     out.push_str(&format!(
-        "impl<'de> ::serde::Deserialize<'de> for {ty} {{\n    fn deserialize<D: ::serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {{\n        let s = <::std::string::String as ::serde::Deserialize>::deserialize(d)?;\n        Self::from_str(&s).ok_or_else(|| ::serde::de::Error::custom(\"invalid enum string\"))\n    }}\n}}\n\n"
+        "impl<'de> ::serde::Deserialize<'de> for {ty} {{\n    fn deserialize<D: ::serde::Deserializer<'de>>(d: D) -> ::std::result::Result<Self, D::Error> {{\n        let s = <::std::string::String as ::serde::Deserialize>::deserialize(d)?;\n        Self::from_str(&s).ok_or_else(|| ::serde::de::Error::custom(\"invalid enum string\"))\n    }}\n}}\n\n"
     ));
     out
 }

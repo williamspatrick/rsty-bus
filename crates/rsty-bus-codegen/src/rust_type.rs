@@ -50,7 +50,7 @@ fn render(t: &DbusType, iface: &str, variant_hint: Option<&str>, ordered: bool) 
                 .collect();
             format!("({})", parts?.join(", "))
         }
-        DbusType::Variant(items) => match variant_hint {
+        DbusType::Variant(_items) => match variant_hint {
             Some(hint) => hint.to_upper_camel_case(),
             None => "::zbus::zvariant::OwnedValue".into(),
         },
@@ -175,7 +175,13 @@ mod tests {
 
     #[test]
     fn nested_variant_stays_open() {
-        let t = rust_type("dict[string, variant]", "x.Y", Some("FooVariant"), false).unwrap();
+        let t = rust_type(
+            "dict[string, variant[string]]",
+            "x.Y",
+            Some("FooVariant"),
+            false,
+        )
+        .unwrap();
         assert!(t.contains("OwnedValue"));
         assert!(!t.contains("FooVariant"));
     }
