@@ -76,6 +76,14 @@ impl<'v> TryFrom<Value<'v>> for OrderedDouble {
     }
 }
 
+impl TryFrom<OwnedValue> for OrderedDouble {
+    type Error = zvariant::Error;
+    fn try_from(v: OwnedValue) -> Result<Self, Self::Error> {
+        let ve: Value<'_> = v.into();
+        Self::try_from(ve)
+    }
+}
+
 impl From<OrderedDouble> for OwnedValue {
     fn from(v: OrderedDouble) -> Self {
         OwnedValue::try_from(Value::F64(v.0)).expect("f64 converts to OwnedValue")
