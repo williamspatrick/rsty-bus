@@ -1,43 +1,65 @@
 use crate::yaml::{ErrorEntry, EventFile};
+use askama::Template;
 use heck::ToUpperCamelCase;
+
+#[derive(Template)]
+#[template(path = "error.txt")]
+struct ErrorTemplate {
+    dotted: String,
+    kind: &'static str,
+    type_name: &'static str,
+    errors: Vec<ErrorVariant>,
+}
+
+struct ErrorVariant {
+    name: String,
+    variant: String,
+}
+
+fn error_template(
+    dotted: &str,
+    kind: &'static str,
+    type_name: &'static str,
+    names: impl IntoIterator<Item = String>,
+) -> String {
+    ErrorTemplate {
+        dotted: dotted.to_string(),
+        kind,
+        type_name,
+        errors: names
+            .into_iter()
+            .map(|name| ErrorVariant {
+                variant: name.to_upper_camel_case(),
+                name,
+            })
+            .collect(),
+    }
+    .render()
+    .expect("error template renders")
+}
 
 /// Render `*.errors.yaml` as raisable `DBusError` types.
 pub fn render_errors(dotted: &str, errors: &[ErrorEntry]) -> String {
-    let prefix = dotted;
-    let mut out = String::new();
-    out.push_str(&format!("// Errors for `{dotted}`.\n"));
-    out.push_str(&format!(
-        "#[derive(Debug, ::zbus::DBusError)]\n#[zbus(prefix = \"{prefix}\")]\n"
-    ));
-    out.push_str("pub enum Errors {\n");
-    for e in errors {
-        let v = e.name.to_upper_camel_case();
-        out.push_str(&format!(
-            "    #[zbus(name = \"{prefix}.{name}\")]\n    {v}(::std::string::String),\n",
-            name = e.name
-        ));
-    }
-    out.push_str("}\n");
-    out
+    error_template(
+        dotted,
+        "Errors",
+        "Errors",
+        errors.iter().map(|e| e.name.clone()),
+    )
 }
 
 /// Render `*.events.yaml` errors/events as raisable `DBusError` types.
 pub fn render_events(dotted: &str, events: &EventFile) -> String {
-    let mut out = String::new();
-    out.push_str(&format!("// Events for `{dotted}`.\n"));
-    out.push_str(&format!(
-        "#[derive(Debug, ::zbus::DBusError)]\n#[zbus(prefix = \"{dotted}\")]\n"
-    ));
-    out.push_str("pub enum Events {\n");
-    for e in events.errors.iter().chain(events.events.iter()) {
-        let v = e.name.to_upper_camel_case();
-        out.push_str(&format!(
-            "    #[zbus(name = \"{dotted}.{name}\")]\n    {v}(::std::string::String),\n",
-            name = e.name
-        ));
-    }
-    out.push_str("}\n");
-    out
+    error_template(
+        dotted,
+        "Events",
+        "Events",
+        events
+            .errors
+            .iter()
+            .chain(events.events.iter())
+            .map(|e| e.name.clone()),
+    )
 }
 
 #[cfg(test)]
