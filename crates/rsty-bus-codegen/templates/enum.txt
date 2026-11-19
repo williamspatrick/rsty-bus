@@ -1,0 +1,78 @@
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub enum {{ ty }} {
+{% for v in values %}
+    {{ v.camel }},
+{% endfor %}
+}
+
+impl {{ ty }} {
+    pub fn as_str(self) -> &'static str {
+        match self {
+{% for v in values %}
+            Self::{{ v.camel }} => "{{ iface }}.{{ enum_name }}.{{ v.name }}",
+{% endfor %}
+        }
+    }
+
+    pub fn from_str(s: &str) -> Option<Self> {
+        match s {
+{% for v in values %}
+            "{{ iface }}.{{ enum_name }}.{{ v.name }}" => Some(Self::{{ v.camel }}),
+{% endfor %}
+            _ => None,
+        }
+    }
+}
+
+impl ::zbus::zvariant::Type for {{ ty }} {
+    const SIGNATURE: &'static ::zbus::zvariant::Signature = &::zbus::zvariant::Signature::Str;
+}
+
+impl ::zbus::zvariant::Basic for {{ ty }} {
+    const SIGNATURE_CHAR: char = 's';
+    const SIGNATURE_STR: &'static str = "s";
+}
+
+impl<'a> ::std::convert::TryFrom<::zbus::zvariant::Value<'a>> for {{ ty }} {
+    type Error = ::zbus::zvariant::Error;
+    fn try_from(v: ::zbus::zvariant::Value<'a>) -> ::std::result::Result<Self, ::zbus::zvariant::Error> {
+        match v {
+            ::zbus::zvariant::Value::Str(s) => Self::from_str(&s).ok_or(::zbus::zvariant::Error::IncorrectType),
+            _ => Err(::zbus::zvariant::Error::IncorrectType),
+        }
+    }
+}
+
+impl ::std::convert::TryFrom<::zbus::zvariant::OwnedValue> for {{ ty }} {
+    type Error = ::zbus::zvariant::Error;
+    fn try_from(v: ::zbus::zvariant::OwnedValue) -> ::std::result::Result<Self, ::zbus::zvariant::Error> {
+        let ve: ::zbus::zvariant::Value<'_> = v.into();
+        <Self as ::std::convert::TryFrom<::zbus::zvariant::Value<'_>>>::try_from(ve)
+    }
+}
+
+impl<'a> ::std::convert::From<{{ ty }}> for ::zbus::zvariant::Value<'a> {
+    fn from(v: {{ ty }}) -> Self {
+        Self::from(v.as_str().to_owned())
+    }
+}
+
+impl ::std::convert::From<{{ ty }}> for ::zbus::zvariant::OwnedValue {
+    fn from(v: {{ ty }}) -> Self {
+        Self::try_from(::zbus::zvariant::Value::from(v)).expect("string converts")
+    }
+}
+
+impl ::serde::Serialize for {{ ty }} {
+    fn serialize<S: ::serde::Serializer>(&self, s: S) -> ::std::result::Result<S::Ok, S::Error> {
+        s.serialize_str(self.as_str())
+    }
+}
+
+impl<'de> ::serde::Deserialize<'de> for {{ ty }} {
+    fn deserialize<D: ::serde::Deserializer<'de>>(d: D) -> ::std::result::Result<Self, D::Error> {
+        let s = <::std::string::String as ::serde::Deserialize>::deserialize(d)?;
+        Self::from_str(&s).ok_or_else(|| ::serde::de::Error::custom("invalid enum string"))
+    }
+}
+

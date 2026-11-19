@@ -5,6 +5,7 @@ use crate::rust_type::{
     variant_name_for_return, variant_name_for_signal_prop,
 };
 use crate::yaml::Interface;
+use askama::Template;
 use heck::ToUpperCamelCase;
 
 /// Render the shared `common` module for one interface.
@@ -273,58 +274,34 @@ fn dbus_type_to_yaml(t: &DbusType) -> String {
 }
 
 fn render_enum(iface: &str, enum_name: &str, values: &[&str]) -> String {
-    let ty = crate::rust_type::safe_enum_name(&enum_name.to_upper_camel_case());
-    let mut out = String::new();
-    out.push_str("#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]\n");
-    out.push_str(&format!("pub enum {ty} {{\n"));
-    for v in values {
-        out.push_str(&format!("    {},\n", v.to_upper_camel_case()));
+    #[derive(askama::Template)]
+    #[template(path = "enum.txt")]
+    struct EnumTemplate<'a> {
+        ty: String,
+        iface: &'a str,
+        enum_name: &'a str,
+        values: Vec<EnumValueView<'a>>,
     }
-    out.push_str("}\n\n");
-    out.push_str(&format!("impl {ty} {{\n"));
-    out.push_str("    pub fn as_str(self) -> &'static str {\n");
-    out.push_str("        match self {\n");
-    for v in values {
-        out.push_str(&format!(
-            "            Self::{} => \"{iface}.{enum_name}.{v}\",\n",
-            v.to_upper_camel_case()
-        ));
+
+    struct EnumValueView<'a> {
+        camel: String,
+        name: &'a str,
     }
-    out.push_str("        }\n    }\n");
-    out.push_str("    pub fn from_str(s: &str) -> Option<Self> {\n");
-    out.push_str("        match s {\n");
-    for v in values {
-        out.push_str(&format!(
-            "            \"{iface}.{enum_name}.{v}\" => Some(Self::{}),\n",
-            v.to_upper_camel_case()
-        ));
+
+    EnumTemplate {
+        ty: crate::rust_type::safe_enum_name(&enum_name.to_upper_camel_case()),
+        iface,
+        enum_name,
+        values: values
+            .iter()
+            .map(|v| EnumValueView {
+                camel: v.to_upper_camel_case(),
+                name: v,
+            })
+            .collect(),
     }
-    out.push_str("            _ => None,\n        }\n    }\n}\n\n");
-    out.push_str(&format!(
-        "impl ::zbus::zvariant::Type for {ty} {{\n    const SIGNATURE: &'static ::zbus::zvariant::Signature = &::zbus::zvariant::Signature::Str;\n}}\n\n"
-    ));
-    out.push_str(&format!(
-        "impl ::zbus::zvariant::Basic for {ty} {{\n    const SIGNATURE_CHAR: char = 's';\n    const SIGNATURE_STR: &'static str = \"s\";\n}}\n\n"
-    ));
-    out.push_str(&format!(
-        "impl<'a> ::std::convert::TryFrom<::zbus::zvariant::Value<'a>> for {ty} {{\n    type Error = ::zbus::zvariant::Error;\n    fn try_from(v: ::zbus::zvariant::Value<'a>) -> ::std::result::Result<Self, ::zbus::zvariant::Error> {{\n        match v {{\n            ::zbus::zvariant::Value::Str(s) => Self::from_str(&s).ok_or(::zbus::zvariant::Error::IncorrectType),\n            _ => Err(::zbus::zvariant::Error::IncorrectType),\n        }}\n    }}\n}}\n\n"
-    ));
-    out.push_str(&format!(
-        "impl ::std::convert::TryFrom<::zbus::zvariant::OwnedValue> for {ty} {{\n    type Error = ::zbus::zvariant::Error;\n    fn try_from(v: ::zbus::zvariant::OwnedValue) -> ::std::result::Result<Self, ::zbus::zvariant::Error> {{\n        let ve: ::zbus::zvariant::Value<'_> = v.into();\n        <Self as ::std::convert::TryFrom<::zbus::zvariant::Value<'_>>>::try_from(ve)\n    }}\n}}\n\n"
-    ));
-    out.push_str(&format!(
-        "impl<'a> ::std::convert::From<{ty}> for ::zbus::zvariant::Value<'a> {{\n    fn from(v: {ty}) -> Self {{\n        Self::from(v.as_str().to_owned())\n    }}\n}}\n\n"
-    ));
-    out.push_str(&format!(
-        "impl ::std::convert::From<{ty}> for ::zbus::zvariant::OwnedValue {{\n    fn from(v: {ty}) -> Self {{\n        Self::try_from(::zbus::zvariant::Value::from(v)).expect(\"string converts\")\n    }}\n}}\n\n"
-    ));
-    out.push_str(&format!(
-        "impl ::serde::Serialize for {ty} {{\n    fn serialize<S: ::serde::Serializer>(&self, s: S) -> ::std::result::Result<S::Ok, S::Error> {{\n        s.serialize_str(self.as_str())\n    }}\n}}\n\n"
-    ));
-    out.push_str(&format!(
-        "impl<'de> ::serde::Deserialize<'de> for {ty} {{\n    fn deserialize<D: ::serde::Deserializer<'de>>(d: D) -> ::std::result::Result<Self, D::Error> {{\n        let s = <::std::string::String as ::serde::Deserialize>::deserialize(d)?;\n        Self::from_str(&s).ok_or_else(|| ::serde::de::Error::custom(\"invalid enum string\"))\n    }}\n}}\n\n"
-    ));
-    out
+    .render()
+    .expect("enum template renders")
 }
 
 #[cfg(test)]
