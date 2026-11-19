@@ -1,5 +1,8 @@
 use crate::naming::Names;
-use crate::rust_type::rust_type;
+use crate::rust_type::{
+    rust_type, variant_name_for_param, variant_name_for_property, variant_name_for_return,
+    variant_name_for_signal_prop,
+};
 use crate::yaml::Interface;
 use heck::ToUpperCamelCase;
 
@@ -23,7 +26,7 @@ pub fn render_proxy(dotted: &str, iface: &Interface) -> String {
         }
     }
     for s in &iface.signals {
-        out.push_str(&render_signal(s));
+        out.push_str(&render_signal(dotted, s));
     }
     out.push_str("}\n");
     out
@@ -33,21 +36,27 @@ fn render_method(dotted: &str, m: &crate::yaml::Method) -> String {
     let fname = crate::naming::Names::parse("x.Y").rust_method(&m.name);
     let mut params = Vec::new();
     for p in &m.parameters {
-        let t = rust_type(&p.type_name, dotted, None, false)
+        let hint = variant_name_for_param(&m.name, &p.name);
+        let t = rust_type(&p.type_name, dotted, Some(&hint), false)
             .unwrap_or("::zbus::zvariant::OwnedValue".into());
         let n = crate::naming::fix_keyword(&heck::AsSnakeCase(p.name.as_str()).to_string());
         params.push(format!("{n}: {t}"));
     }
     let ret = match m.returns.len() {
         0 => "()".to_string(),
-        1 => rust_type(&m.returns[0].type_name, dotted, None, false)
-            .unwrap_or("::zbus::zvariant::OwnedValue".into()),
+        1 => {
+            let hint = variant_name_for_return(&m.name, 0);
+            rust_type(&m.returns[0].type_name, dotted, Some(&hint), false)
+                .unwrap_or("::zbus::zvariant::OwnedValue".into())
+        }
         _ => {
             let parts: Vec<_> = m
                 .returns
                 .iter()
-                .map(|r| {
-                    rust_type(&r.type_name, dotted, None, false)
+                .enumerate()
+                .map(|(i, r)| {
+                    let hint = variant_name_for_return(&m.name, i);
+                    rust_type(&r.type_name, dotted, Some(&hint), false)
                         .unwrap_or("::zbus::zvariant::OwnedValue".into())
                 })
                 .collect();
@@ -72,7 +81,8 @@ fn render_method(dotted: &str, m: &crate::yaml::Method) -> String {
 
 fn render_property_get(dotted: &str, p: &crate::yaml::PropField) -> String {
     let fname = crate::naming::Names::parse("x.Y").rust_method(&p.name);
-    let t = rust_type(&p.type_name, dotted, None, false)
+    let hint = variant_name_for_property(&p.name);
+    let t = rust_type(&p.type_name, dotted, Some(&hint), false)
         .unwrap_or("::zbus::zvariant::OwnedValue".into());
     let emits = emits_attr(p);
     format!("    #[zbus(property{emits})]\n    fn {fname}(&self) -> ::zbus::Result<{t}>;\n")
@@ -80,19 +90,23 @@ fn render_property_get(dotted: &str, p: &crate::yaml::PropField) -> String {
 
 fn render_property_set(dotted: &str, p: &crate::yaml::PropField) -> String {
     let fname = crate::naming::Names::parse("x.Y").rust_method(&p.name);
-    let t = rust_type(&p.type_name, dotted, None, false)
+    let hint = variant_name_for_property(&p.name);
+    let t = rust_type(&p.type_name, dotted, Some(&hint), false)
         .unwrap_or("::zbus::zvariant::OwnedValue".into());
     format!("    #[zbus(property)]\n    fn set_{fname}(&self, value: {t}) -> ::zbus::Result<()>;\n")
 }
 
-fn render_signal(s: &crate::yaml::Signal) -> String {
+fn render_signal(dotted: &str, s: &crate::yaml::Signal) -> String {
     let fname = crate::naming::Names::parse("x.Y").rust_method(&s.name);
     let params: Vec<String> = s
         .properties
         .iter()
         .map(|p| {
             let n = crate::naming::fix_keyword(&heck::AsSnakeCase(p.name.as_str()).to_string());
-            format!("{n}: &str")
+            let hint = variant_name_for_signal_prop(&s.name, &p.name);
+            let t = rust_type(&p.type_name, dotted, Some(&hint), false)
+                .unwrap_or("::zbus::zvariant::OwnedValue".into());
+            format!("{n}: {t}")
         })
         .collect();
     format!(

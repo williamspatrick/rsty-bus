@@ -75,6 +75,58 @@ pub fn enum_rust_type(path: &str, iface: &str) -> String {
     format!("crate::{}::{enum_name}", mods.join("::"))
 }
 
+/// Deterministic closed-variant enum name for each usage site.
+pub fn variant_name_for_property(prop: &str) -> String {
+    format!("{}Variant", prop.to_upper_camel_case())
+}
+
+pub fn variant_name_for_param(method: &str, param: &str) -> String {
+    format!(
+        "{}{}Variant",
+        method.to_upper_camel_case(),
+        param.to_upper_camel_case()
+    )
+}
+
+pub fn variant_name_for_return(method: &str, idx: usize) -> String {
+    format!("{}Return{idx}Variant", method.to_upper_camel_case())
+}
+
+pub fn variant_name_for_signal_prop(signal: &str, prop: &str) -> String {
+    format!(
+        "{}{}Variant",
+        signal.to_upper_camel_case(),
+        prop.to_upper_camel_case()
+    )
+}
+
+/// Short variant-case name for one `variant[...]` member.
+pub fn variant_case_name(t: &DbusType, idx: usize) -> String {
+    match t {
+        DbusType::Byte => "Byte".into(),
+        DbusType::Boolean => "Boolean".into(),
+        DbusType::Int16 => "Int16".into(),
+        DbusType::UInt16 => "UInt16".into(),
+        DbusType::Int32 => "Int32".into(),
+        DbusType::UInt32 => "UInt32".into(),
+        DbusType::Int64 => "Int64".into(),
+        DbusType::UInt64 => "UInt64".into(),
+        DbusType::Size => "Size".into(),
+        DbusType::Ssize => "Ssize".into(),
+        DbusType::Double => "Double".into(),
+        DbusType::UnixFd => "UnixFd".into(),
+        DbusType::String => "String".into(),
+        DbusType::ObjectPath => "ObjectPath".into(),
+        DbusType::Signature => "Signature".into(),
+        DbusType::Array(_) => format!("Array{idx}"),
+        DbusType::Set(_) => format!("Set{idx}"),
+        DbusType::Dict(_, _) => format!("Dict{idx}"),
+        DbusType::Struct(_) => format!("Struct{idx}"),
+        DbusType::Variant(_) => format!("Variant{idx}"),
+        DbusType::Enum(p) => p.rsplit('.').next().unwrap_or("Enum").to_upper_camel_case(),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

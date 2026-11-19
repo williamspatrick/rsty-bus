@@ -1,4 +1,9 @@
+use crate::dbus_type::DbusType;
 use crate::naming::Names;
+use crate::rust_type::{
+    rust_type, variant_case_name, variant_name_for_param, variant_name_for_property,
+    variant_name_for_return, variant_name_for_signal_prop,
+};
 use crate::yaml::Interface;
 use heck::ToUpperCamelCase;
 
@@ -17,8 +22,97 @@ pub fn render_common(dotted: &str, iface: &Interface) -> String {
             &e.values.iter().map(|v| v.name.as_str()).collect::<Vec<_>>(),
         ));
     }
+    for (vname, items) in collect_variants(iface) {
+        out.push_str(&render_variant_enum(dotted, &vname, &items));
+    }
     let _ = names;
     out
+}
+
+fn collect_variants(iface: &Interface) -> Vec<(String, Vec<DbusType>)> {
+    let mut out = Vec::new();
+    for p in &iface.properties {
+        if let Ok(crate::dbus_type::DbusType::Variant(items)) =
+            crate::dbus_type::parse(&p.type_name)
+        {
+            out.push((variant_name_for_property(&p.name), items));
+        }
+    }
+    for m in &iface.methods {
+        for p in &m.parameters {
+            if let Ok(crate::dbus_type::DbusType::Variant(items)) =
+                crate::dbus_type::parse(&p.type_name)
+            {
+                out.push((variant_name_for_param(&m.name, &p.name), items));
+            }
+        }
+        for (i, r) in m.returns.iter().enumerate() {
+            if let Ok(crate::dbus_type::DbusType::Variant(items)) =
+                crate::dbus_type::parse(&r.type_name)
+            {
+                out.push((variant_name_for_return(&m.name, i), items));
+            }
+        }
+    }
+    for s in &iface.signals {
+        for p in &s.properties {
+            if let Ok(crate::dbus_type::DbusType::Variant(items)) =
+                crate::dbus_type::parse(&p.type_name)
+            {
+                out.push((variant_name_for_signal_prop(&s.name, &p.name), items));
+            }
+        }
+    }
+    out
+}
+
+fn render_variant_enum(_iface: &str, name: &str, items: &[DbusType]) -> String {
+    let mut out = String::new();
+    out.push_str("#[derive(Debug, Clone, PartialEq)]\n");
+    out.push_str(&format!("pub enum {name} {{\n"));
+    for (i, t) in items.iter().enumerate() {
+        let case = variant_case_name(t, i);
+        let ty = rust_type(&dbus_type_to_yaml(t), _iface, None, false)
+            .unwrap_or("::zbus::zvariant::OwnedValue".into());
+        out.push_str(&format!("    {case}({ty}),\n"));
+    }
+    out.push_str("}\n\n");
+    out.push_str(&format!(
+        "impl ::zbus::zvariant::Type for {name} {{\n    const SIGNATURE: &'static ::zbus::zvariant::Signature = &::zbus::zvariant::Signature::Variant;\n}}\n\n"
+    ));
+    out
+}
+
+fn dbus_type_to_yaml(t: &DbusType) -> String {
+    match t {
+        DbusType::Byte => "byte".into(),
+        DbusType::Boolean => "boolean".into(),
+        DbusType::Int16 => "int16".into(),
+        DbusType::UInt16 => "uint16".into(),
+        DbusType::Int32 => "int32".into(),
+        DbusType::UInt32 => "uint32".into(),
+        DbusType::Int64 => "int64".into(),
+        DbusType::UInt64 => "uint64".into(),
+        DbusType::Size => "size".into(),
+        DbusType::Ssize => "ssize".into(),
+        DbusType::Double => "double".into(),
+        DbusType::UnixFd => "unixfd".into(),
+        DbusType::String => "string".into(),
+        DbusType::ObjectPath => "object_path".into(),
+        DbusType::Signature => "signature".into(),
+        DbusType::Array(i) => format!("array[{}]", dbus_type_to_yaml(i)),
+        DbusType::Set(i) => format!("set[{}]", dbus_type_to_yaml(i)),
+        DbusType::Dict(k, v) => format!("dict[{}, {}]", dbus_type_to_yaml(k), dbus_type_to_yaml(v)),
+        DbusType::Struct(items) => {
+            let parts: Vec<_> = items.iter().map(dbus_type_to_yaml).collect();
+            format!("struct[{}]", parts.join(", "))
+        }
+        DbusType::Variant(items) => {
+            let parts: Vec<_> = items.iter().map(dbus_type_to_yaml).collect();
+            format!("variant[{}]", parts.join(", "))
+        }
+        DbusType::Enum(p) => format!("enum[{p}]"),
+    }
 }
 
 fn render_enum(iface: &str, enum_name: &str, values: &[&str]) -> String {

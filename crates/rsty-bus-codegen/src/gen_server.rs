@@ -1,5 +1,8 @@
 use crate::naming::Names;
-use crate::rust_type::rust_type;
+use crate::rust_type::{
+    rust_type, variant_name_for_param, variant_name_for_property, variant_name_for_return,
+    variant_name_for_signal_prop,
+};
 use crate::yaml::Interface;
 
 /// Render the async `#[interface]` server impl for one interface.
@@ -18,7 +21,7 @@ pub fn render_server(dotted: &str, iface: &Interface, struct_name: &str) -> Stri
         }
     }
     for s in &iface.signals {
-        out.push_str(&render_signal(s));
+        out.push_str(&render_signal(dotted, s));
     }
     out.push_str("}\n");
     let _ = Names::parse(dotted);
@@ -29,21 +32,27 @@ fn render_method(dotted: &str, m: &crate::yaml::Method) -> String {
     let fname = Names::parse("x.Y").rust_method(&m.name);
     let mut params = Vec::new();
     for p in &m.parameters {
-        let t = rust_type(&p.type_name, dotted, None, false)
+        let hint = variant_name_for_param(&m.name, &p.name);
+        let t = rust_type(&p.type_name, dotted, Some(&hint), false)
             .unwrap_or("::zbus::zvariant::OwnedValue".into());
         let n = crate::naming::fix_keyword(&heck::AsSnakeCase(p.name.as_str()).to_string());
         params.push(format!("{n}: {t}"));
     }
     let ret = match m.returns.len() {
         0 => "()".to_string(),
-        1 => rust_type(&m.returns[0].type_name, dotted, None, false)
-            .unwrap_or("::zbus::zvariant::OwnedValue".into()),
+        1 => {
+            let hint = variant_name_for_return(&m.name, 0);
+            rust_type(&m.returns[0].type_name, dotted, Some(&hint), false)
+                .unwrap_or("::zbus::zvariant::OwnedValue".into())
+        }
         _ => {
             let parts: Vec<_> = m
                 .returns
                 .iter()
-                .map(|r| {
-                    rust_type(&r.type_name, dotted, None, false)
+                .enumerate()
+                .map(|(i, r)| {
+                    let hint = variant_name_for_return(&m.name, i);
+                    rust_type(&r.type_name, dotted, Some(&hint), false)
                         .unwrap_or("::zbus::zvariant::OwnedValue".into())
                 })
                 .collect();
@@ -78,7 +87,8 @@ fn render_method(dotted: &str, m: &crate::yaml::Method) -> String {
 
 fn render_get(dotted: &str, p: &crate::yaml::PropField) -> String {
     let fname = Names::parse("x.Y").rust_method(&p.name);
-    let t = rust_type(&p.type_name, dotted, None, false)
+    let hint = variant_name_for_property(&p.name);
+    let t = rust_type(&p.type_name, dotted, Some(&hint), false)
         .unwrap_or("::zbus::zvariant::OwnedValue".into());
     let emits = emits_attr(p);
     format!(
@@ -89,17 +99,34 @@ fn render_get(dotted: &str, p: &crate::yaml::PropField) -> String {
 
 fn render_set(dotted: &str, p: &crate::yaml::PropField) -> String {
     let fname = Names::parse("x.Y").rust_method(&p.name);
-    let t = rust_type(&p.type_name, dotted, None, false)
+    let hint = variant_name_for_property(&p.name);
+    let t = rust_type(&p.type_name, dotted, Some(&hint), false)
         .unwrap_or("::zbus::zvariant::OwnedValue".into());
     format!(
         "    #[zbus(property)]\n    async fn set_{fname}(&self, _value: {t}) -> ::zbus::fdo::Result<()> {{\n        Err(::zbus::fdo::Error::PropertyReadOnly(\"ReadOnly\".into()))\n    }}\n"
     )
 }
 
-fn render_signal(s: &crate::yaml::Signal) -> String {
+fn render_signal(dotted: &str, s: &crate::yaml::Signal) -> String {
     let fname = Names::parse("x.Y").rust_method(&s.name);
+    let params: Vec<String> = s
+        .properties
+        .iter()
+        .map(|p| {
+            let n = crate::naming::fix_keyword(&heck::AsSnakeCase(p.name.as_str()).to_string());
+            let hint = variant_name_for_signal_prop(&s.name, &p.name);
+            let t = rust_type(&p.type_name, dotted, Some(&hint), false)
+                .unwrap_or("::zbus::zvariant::OwnedValue".into());
+            format!("{n}: {t}")
+        })
+        .collect();
     format!(
-        "    #[zbus(signal)]\n    async fn {fname}(emitter: &::zbus::object_server::SignalEmitter<'_>) -> ::zbus::Result<()>;\n"
+        "    #[zbus(signal)]\n    async fn {fname}(emitter: &::zbus::object_server::SignalEmitter<'_>{}) -> ::zbus::Result<()>;\n",
+        if params.is_empty() {
+            String::new()
+        } else {
+            format!(", {}", params.join(", "))
+        }
     )
 }
 
