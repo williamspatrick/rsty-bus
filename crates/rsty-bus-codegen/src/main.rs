@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 
 use anyhow::{bail, Result};
-use clap::{Parser, ValueEnum};
+use clap::{Parser, Subcommand, ValueEnum};
 
 #[derive(Debug, Clone, Copy, ValueEnum)]
 enum Kind {
@@ -20,21 +20,48 @@ enum Process {
 
 #[derive(Parser, Debug)]
 struct Args {
-    #[arg(short, long, default_value = ".")]
-    rootdir: PathBuf,
-    kind: Kind,
-    process: Process,
-    item: String,
+    #[command(subcommand)]
+    cmd: Cmd,
+}
+
+#[derive(Subcommand, Debug)]
+enum Cmd {
+    Single {
+        #[arg(short, long, default_value = ".")]
+        rootdir: PathBuf,
+        kind: Kind,
+        process: Process,
+        item: String,
+    },
+    Crate {
+        #[arg(short, long, default_value = ".")]
+        rootdir: PathBuf,
+        #[arg(short, long, default_value = "./generated")]
+        outdir: PathBuf,
+        #[arg(short, long, default_value = "phosphor-dbus-interfaces-rust")]
+        name: String,
+    },
 }
 
 fn main() -> Result<()> {
     let args = Args::parse();
-    let code = run(args.rootdir, args.kind, args.process, &args.item)?;
-    print!("{code}");
+    match args.cmd {
+        Cmd::Single {
+            rootdir,
+            kind,
+            process,
+            item,
+        } => print!("{}", run_single(rootdir, kind, process, &item)?),
+        Cmd::Crate {
+            rootdir,
+            outdir,
+            name,
+        } => rsty_bus_codegen::gen_crate::generate_crate(&rootdir, &outdir, &name)?,
+    }
     Ok(())
 }
 
-fn run(rootdir: PathBuf, kind: Kind, process: Process, item: &str) -> Result<String> {
+fn run_single(rootdir: PathBuf, kind: Kind, process: Process, item: &str) -> Result<String> {
     match (kind, process) {
         (Kind::Interface, Process::Common) => {
             let (_, iface) = rsty_bus_codegen::yaml::load_interface(&rootdir, item)?;
