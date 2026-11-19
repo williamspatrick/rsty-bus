@@ -1,0 +1,41 @@
+description: >
+    Simple calculator used for end-to-end tests of generated bindings.
+
+methods:
+    - name: Add
+      description: >
+          Add two integers.
+      parameters:
+          - name: A
+            type: int32
+          - name: B
+            type: int32
+      returns:
+          - name: Sum
+            type: int32
+    - name: Divide
+      description: >
+          Divide A by B.
+      parameters:
+          - name: A
+            type: double
+          - name: B
+            type: double
+      returns:
+          - name: Quotient
+            type: double
+
+properties:
+    - name: Precision
+      type: uint32
+      default: 2
+      description: >
+          Digits kept after the decimal point.
+
+signals:
+    - name: Computed
+      description: >
+          Emitted after a successful Divide.
+      properties:
+          - name: Quotient
+            type: double
