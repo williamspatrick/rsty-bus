@@ -154,7 +154,18 @@ Deliverable: a generated crate equivalent to `phosphor-dbus-interfaces`
 - [x] Live loopback e2e (`tests/e2e.rs`, `com.example.Calculator` fixture):
       generated proxy drives methods, property get/set, and a signal against
       a live server on a separate thread over bus-less p2p; generated server
-      defaults verified to return errors. C++ interop still open.
+      defaults verified to return errors; acronym D-Bus names verified in
+      introspection XML.
+- [x] Protocol matrix (`tests/types.rs`, `com.example.AllTypes` fixture):
+      golden output pins; every YAML scalar/container type round-trips over
+      real D-Bus encoding with signatures asserted; invalid enums rejected;
+      `DEFAULT_*` consts match YAML; `DBusError` names verified
+      (`{iface}.Error.{Name}` for errors, `{iface}.{Name}` for events).
+- [x] Co-path serving (`tests/multi_iface.rs`): two generated interfaces on
+      one path; introspection lists both; dispatch reaches the right one.
+- [ ] C++ interop (Rust server <-> C++ client); `unpack_properties`-style
+      property-map alias; interface-added/removed emission helpers; `JSON`
+      (non-goal); `ObjectManager` helper (generic zbus path, untested).
 - [ ] Behavioral tests against `sdbusplus` C++ bindings where feasible
       (Rust server <-> C++ client and vice versa).
 - [ ] `associations`, `paths::segments`, multi-`service_names`: verify with
