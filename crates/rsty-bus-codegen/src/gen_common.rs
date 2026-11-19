@@ -230,8 +230,16 @@ fn render_variant_enum(_iface: &str, name: &str, items: &[DbusType]) -> Result<S
     }
 
     let mut cases: Vec<VariantCase> = Vec::new();
+    let mut used: std::collections::HashSet<String> = std::collections::HashSet::new();
     for (i, t) in items.iter().enumerate() {
-        let case = variant_case_name(t, i);
+        // Duplicate member shapes (e.g. variant[int32, int32]) would emit
+        // duplicate case names; disambiguate with a numeric suffix.
+        let mut case = variant_case_name(t, i);
+        let mut n = 2;
+        while !used.insert(case.clone()) {
+            case = format!("{}{}", variant_case_name(t, i), n);
+            n += 1;
+        }
         let ty = if matches!(t, DbusType::UnixFd) {
             // Owned fds are neither Clone nor convertible; keep this member open.
             "::zbus::zvariant::OwnedValue".to_string()
@@ -351,6 +359,43 @@ mod tests {
         assert!(code.contains("pub enum Unit"));
         assert!(code.contains("xyz.openbmc_project.Sensor.Value.Unit.Watts"));
         assert!(code.contains("INTERFACE_NAME"));
+    }
+
+    #[test]
+    fn renders_enum_pair_variant() {
+        let mut iface = Interface::default();
+        iface.enumerations.push(crate::yaml::Enumeration {
+            name: "Rounding".into(),
+            description: String::new(),
+            values: vec![crate::yaml::EnumValue {
+                name: "Up".into(),
+                description: String::new(),
+            }],
+        });
+        iface.properties.push(crate::yaml::PropField {
+            name: "Mode".into(),
+            type_name: "variant[enum[self.Rounding], enum[self.Notation]]".into(),
+            ..Default::default()
+        });
+        let code = render_common("x.Y.Z", &iface).unwrap();
+        assert!(code.contains("pub enum ModeVariant"));
+        assert!(code.contains("Rounding(Rounding)"));
+        // Unknown local enums resolve at use sites, not here; the member
+        // type falls back to a crate-relative path.
+        assert!(code.contains("Notation("));
+    }
+
+    #[test]
+    fn duplicate_variant_members_disambiguated() {
+        let mut iface = Interface::default();
+        iface.properties.push(crate::yaml::PropField {
+            name: "Dup".into(),
+            type_name: "variant[int32, int32]".into(),
+            ..Default::default()
+        });
+        let code = render_common("x.Y.Z", &iface).unwrap();
+        assert!(code.contains("Int32(i32)"));
+        assert!(code.contains("Int322(i32)"));
     }
 
     #[test]

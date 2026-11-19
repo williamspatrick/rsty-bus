@@ -90,6 +90,18 @@ impl Calculator {
         Ok(())
     }
 
+    #[zbus(name = "Mode", property)]
+    async fn mode(&self) -> zbus::fdo::Result<calculator::ModeVariant> {
+        Ok(calculator::ModeVariant::Rounding(calculator::Rounding::Up))
+    }
+
+    #[zbus(name = "History", property)]
+    async fn history(&self) -> zbus::fdo::Result<calculator::HistoryVariant> {
+        Ok(calculator::HistoryVariant::Set0(vec![
+            calculator::Rounding::Down,
+        ]))
+    }
+
     #[zbus(signal)]
     async fn computed(
         emitter: &zbus::object_server::SignalEmitter<'_>,
@@ -205,6 +217,20 @@ fn calculator_e2e() {
                     .unwrap();
                 assert!(xml.contains("name=\"MACAddress\""));
                 assert!(!xml.contains("MacAddress"));
+
+                // Closed variant enums round-trip over the wire.
+                match proxy.mode().await.unwrap() {
+                    calculator::ModeVariant::Rounding(r) => {
+                        assert_eq!(r, calculator::Rounding::Up)
+                    }
+                    other => panic!("unexpected mode: {other:?}"),
+                }
+                match proxy.history().await.unwrap() {
+                    calculator::HistoryVariant::Set0(v) => {
+                        assert_eq!(v, vec![calculator::Rounding::Down])
+                    }
+                    other => panic!("unexpected history: {other:?}"),
+                }
 
                 // The generated server defaults return errors.
                 let defaults = CalculatorProxyProxy::builder(&conn)

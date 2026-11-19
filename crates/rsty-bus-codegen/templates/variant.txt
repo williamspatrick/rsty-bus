@@ -56,3 +56,17 @@ impl ::std::convert::TryFrom<::zbus::zvariant::OwnedValue> for {{ name }} {
     }
 }
 
+impl<'a> ::std::convert::TryFrom<::zbus::zvariant::Value<'a>> for {{ name }} {
+    type Error = ::zbus::zvariant::Error;
+    fn try_from(v: ::zbus::zvariant::Value<'a>) -> ::std::result::Result<Self, ::zbus::zvariant::Error> {
+{% for c in closed %}
+        if let ::std::result::Result::Ok(x) = <{{ c.ty }} as ::std::convert::TryFrom<::zbus::zvariant::Value<'_>>>::try_from(v.clone()) { return ::std::result::Result::Ok({{ name }}::{{ c.case }}(x)); }
+{% endfor %}
+{% if has_open %}
+        ::std::result::Result::Ok({{ name }}::{{ open_case }}(::zbus::zvariant::OwnedValue::try_from(v)?))
+{% else %}
+        ::std::result::Result::Err(::zbus::zvariant::Error::IncorrectType)
+{% endif %}
+    }
+}
+

@@ -36,6 +36,28 @@ properties:
       description: >
           Exercises explicit D-Bus names: the macro default would mangle
           this to MacAddress.
+    - name: Mode
+      type: variant[enum[self.Rounding], enum[self.Notation]]
+      description: >
+          Closed variant over two enumerations.
+    - name: History
+      type: variant[set[enum[self.Rounding]], enum[self.Notation]]
+      description: >
+          Closed variant with a collection member.
+
+enumerations:
+    - name: Rounding
+      description: >
+          Rounding direction.
+      values:
+          - name: Up
+          - name: Down
+    - name: Notation
+      description: >
+          Number notation.
+      values:
+          - name: Fixed
+          - name: Scientific
 
 signals:
     - name: Computed
