@@ -31,31 +31,29 @@ fn render(t: &DbusType, iface: &str, variant_hint: Option<&str>, ordered: bool) 
         DbusType::String => "::std::string::String".into(),
         DbusType::ObjectPath => "::zbus::zvariant::OwnedObjectPath".into(),
         DbusType::Signature => "::zbus::zvariant::OwnedSignature".into(),
-        DbusType::Array(inner) => format!(
-            "::std::vec::Vec<{}>",
-            render(inner, iface, variant_hint, false)?
-        ),
+        DbusType::Array(inner) => {
+            format!("::std::vec::Vec<{}>", render(inner, iface, None, false)?)
+        }
         DbusType::Set(inner) => format!(
             "::std::collections::BTreeSet<{}>",
-            render(inner, iface, variant_hint, true)?
+            render(inner, iface, None, true)?
         ),
         DbusType::Dict(k, v) => format!(
             "::std::collections::BTreeMap<{}, {}>",
-            render(k, iface, variant_hint, true)?,
-            render(v, iface, variant_hint, false)?
+            render(k, iface, None, true)?,
+            render(v, iface, None, false)?
         ),
         DbusType::Struct(items) => {
             let parts: Result<Vec<_>> = items
                 .iter()
-                .map(|i| render(i, iface, variant_hint, false))
+                .map(|i| render(i, iface, None, false))
                 .collect();
             format!("({})", parts?.join(", "))
         }
-        DbusType::Variant(items) => {
-            let name = variant_hint.unwrap_or("Variant").to_upper_camel_case();
-            let _ = items;
-            name
-        }
+        DbusType::Variant(items) => match variant_hint {
+            Some(hint) => hint.to_upper_camel_case(),
+            None => "::zbus::zvariant::OwnedValue".into(),
+        },
         DbusType::Enum(path) => enum_rust_type(path, iface),
     })
 }
@@ -173,5 +171,12 @@ mod tests {
             rust_type("enum[self.Unit]", "x.Y", None, false).unwrap(),
             "Unit"
         );
+    }
+
+    #[test]
+    fn nested_variant_stays_open() {
+        let t = rust_type("dict[string, variant]", "x.Y", Some("FooVariant"), false).unwrap();
+        assert!(t.contains("OwnedValue"));
+        assert!(!t.contains("FooVariant"));
     }
 }
