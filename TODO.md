@@ -28,7 +28,10 @@ Reference docs: `../sdbusplus/docs/yaml/interface.md`,
       these are the only array/map types with the full
       `TryFrom<OwnedValue>`/`From<Value>`/`Serialize` impls the `#[proxy]`
       macros require. Set-uniqueness is documented, not type-enforced.
-      `OrderedDouble` remains as a runtime helper for app-level ordering.
+      OrderedDouble remains as a runtime helper for app-level ordering.
+- [x] Unknown YAML types fail generation loudly instead of degrading to
+      `OwnedValue`; surrounding whitespace in type strings is tolerated.
+- [x] Unknown method/property flags fail generation (sdbusplus raises).
 - [x] `size`/`ssize` -> `u64`/`i64`: `zvariant` lacks `Value` conversions for
       `usize`/`isize`.
 - [x] Errors AND events as `#[derive(zbus::DBusError)]` types
@@ -40,8 +43,8 @@ Reference docs: `../sdbusplus/docs/yaml/interface.md`,
       Askama templates (`crates/rsty-bus-codegen/templates/`).
 - [x] CLI: `rsty-bus single --rootdir DIR {interface,error,event} {common,proxy,aserver,error} ITEM`
       and `rsty-bus crate --rootdir DIR --outdir DIR --name NAME`.
-- [x] `unprivileged` / `no_reply` / `hidden`: warn-and-ignore (normal async
-      method emitted); `no_reply` maps to `#[zbus(no_reply)]`.
+- [x] `unprivileged` / `hidden` / `deprecated` / `explicit`: warn on stderr,
+      generate normally; `no_reply` maps to `#[zbus(no_reply)]`.
 - [x] Enum representation: Rust `enum` + `serde` as fully-qualified
       `"iface.Enum.Value"` string; `Basic` (`'s'`) so enums work as `HashMap`
       keys; `Type`/`Result`/`Error`/`Option`/`Value` renamed `*Enum` to avoid
@@ -117,8 +120,10 @@ are out of scope. Ports:
 - [x] Async server: `#[zbus::interface(...)]` impl with `async` methods,
       property get/set honoring `readonly`/`const`, typed signals via
       `SignalEmitter`. Default bodies return `NotSupported`/`UnknownProperty`.
+      Explicit `#[zbus(name = "..")]` on every member.
 - [x] Async client/proxy: `#[proxy(...)]` trait with property getters/setters,
-      signals. `tokio`-only.
+      signals, and explicit `#[zbus(name = "..")]` on every member so acronyms
+      (`MACAddress`, `FRU`, …) keep exact D-Bus names. `tokio`-only.
 - [x] Errors + events: `#[derive(zbus::DBusError)]` enums. Typed method-error
       mapping (`method.errors` -> `Result<T, E>`) deferred.
 - [ ] `markdown`: deferred.
