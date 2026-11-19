@@ -11,7 +11,9 @@ mod alltypes;
 
 use alltypes::{AllTypesProperties, AllTypesProxyExt, AllTypesProxyProxy};
 
-struct LiveAllTypes;
+struct LiveAllTypes {
+    pinged: std::sync::Mutex<Option<tokio::sync::oneshot::Sender<()>>>,
+}
 
 #[zbus::interface(name = "com.example.AllTypes")]
 impl LiveAllTypes {
@@ -24,6 +26,9 @@ impl LiveAllTypes {
     }
 
     async fn ping(&self) -> zbus::fdo::Result<()> {
+        if let Some(tx) = self.pinged.lock().unwrap().take() {
+            let _ = tx.send(());
+        }
         Ok(())
     }
 
@@ -126,6 +131,7 @@ fn properties_single_round_trip() {
     p1.set_nonblocking(true).unwrap();
     let (ready_tx, ready_rx) = std::sync::mpsc::channel::<()>();
     let (shutdown_tx, shutdown_rx) = tokio::sync::oneshot::channel::<()>();
+    let (pinged_tx, pinged_rx) = tokio::sync::oneshot::channel::<()>();
 
     let server = std::thread::spawn(move || {
         tokio::runtime::Builder::new_current_thread()
@@ -139,7 +145,12 @@ fn properties_single_round_trip() {
                     .server(guid)
                     .unwrap()
                     .p2p()
-                    .serve_at("/com/example/all", LiveAllTypes)
+                    .serve_at(
+                        "/com/example/all",
+                        LiveAllTypes {
+                            pinged: std::sync::Mutex::new(Some(pinged_tx)),
+                        },
+                    )
                     .unwrap()
                     .build()
                     .await
@@ -200,6 +211,14 @@ fn properties_single_round_trip() {
                 assert_eq!(props.read_only_prop, 1);
                 assert_eq!(props.const_prop, "c");
                 assert_eq!(props.stale_prop, 2);
+
+                // No-reply method: fire and forget; the server side
+                // signals actual execution through the channel.
+                proxy.ping().await.unwrap();
+                tokio::time::timeout(std::time::Duration::from_secs(5), pinged_rx)
+                    .await
+                    .expect("ping was not dispatched")
+                    .unwrap();
 
                 shutdown_tx.send(()).unwrap();
             })

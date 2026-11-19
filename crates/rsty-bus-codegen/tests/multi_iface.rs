@@ -75,8 +75,15 @@ fn multiple_interfaces_one_path() {
                     .introspect()
                     .await
                     .unwrap();
+                // Introspection lists both interfaces on the one path,
+                // with their generated member names.
                 assert!(xml.contains("name=\"com.example.Calculator\""));
                 assert!(xml.contains("name=\"com.example.AllTypes\""));
+                assert!(xml.contains("name=\"Add\""));
+                assert!(xml.contains("name=\"Precision\""));
+                assert!(xml.contains("name=\"Lookup\""));
+                assert!(xml.contains("name=\"MACAddress\""));
+                assert!(!xml.contains("MacAddress"));
 
                 // Dispatch reaches the right generated default on each iface.
                 let calc = calculator::CalculatorProxyProxy::builder(&conn)

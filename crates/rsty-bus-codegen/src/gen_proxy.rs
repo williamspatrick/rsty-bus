@@ -174,6 +174,18 @@ mod tests {
     use super::*;
 
     #[test]
+    fn empty_interface_renders() {
+        let code = render_proxy("x.Y.Z", &Interface::default()).unwrap();
+        assert!(code.contains("pub trait ZProxy"));
+        let server =
+            crate::gen_server::render_server("x.Y.Z", &Interface::default(), "ZServer").unwrap();
+        assert!(server.contains("impl ZServer"));
+        let common = crate::gen_common::render_common("x.Y.Z", &Interface::default()).unwrap();
+        assert!(common.contains("INTERFACE_NAME"));
+        assert!(!common.contains("Properties"));
+    }
+
+    #[test]
     fn renders_method_and_props() {
         let mut iface = Interface::default();
         iface.methods.push(crate::yaml::Method {
