@@ -578,6 +578,12 @@ impl ::std::convert::TryFrom<::std::collections::HashMap<::std::string::String, 
         })
     }
 }
+pub const PATH_NAMESPACE_PATH: &str = "/com/example/all";
+
+pub const PATH_NAMESPACE_PATH_ITEM: &str = "item";
+
+pub const SERVICE_NAME: &str = "com.example.All";
+
 
 // Async proxy for `com.example.AllTypes`.
 #[::zbus::proxy(interface = "com.example.AllTypes", assume_defaults = true)]

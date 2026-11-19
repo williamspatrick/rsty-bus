@@ -66,7 +66,7 @@ impl LiveAllTypes {
     }
     #[zbus(property)]
     async fn path(&self) -> zbus::fdo::Result<zbus::zvariant::OwnedObjectPath> {
-        Ok(zbus::zvariant::OwnedObjectPath::try_from("/com/example/all").unwrap())
+        Ok(zbus::zvariant::OwnedObjectPath::try_from(alltypes::PATH_NAMESPACE_PATH).unwrap())
     }
     #[zbus(property)]
     async fn sig(&self) -> zbus::fdo::Result<zbus::zvariant::Signature> {
@@ -146,7 +146,7 @@ fn properties_single_round_trip() {
                     .unwrap()
                     .p2p()
                     .serve_at(
-                        "/com/example/all",
+                        alltypes::PATH_NAMESPACE_PATH,
                         LiveAllTypes {
                             pinged: std::sync::Mutex::new(Some(pinged_tx)),
                         },
@@ -176,9 +176,9 @@ fn properties_single_round_trip() {
                 ready_rx.recv().unwrap();
 
                 let proxy = AllTypesProxyProxy::builder(&conn)
-                    .destination("com.example.AllTypes")
+                    .destination(alltypes::SERVICE_NAME)
                     .unwrap()
-                    .path("/com/example/all")
+                    .path(alltypes::PATH_NAMESPACE_PATH)
                     .unwrap()
                     .build()
                     .await
@@ -192,7 +192,7 @@ fn properties_single_round_trip() {
                 assert_eq!(props.ratio, 0.5);
                 assert_eq!(props.limit, f64::INFINITY);
                 assert_eq!(props.label, "hi");
-                assert_eq!(props.path.as_str(), "/com/example/all");
+                assert_eq!(props.path.as_str(), alltypes::PATH_NAMESPACE_PATH);
                 assert_eq!(props.sig.to_string(), "a{sv}");
                 assert_eq!(props.numbers, vec![1u32, 2u32]);
                 assert_eq!(props.unique, vec!["a".to_string()]);

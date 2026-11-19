@@ -113,3 +113,15 @@ enumerations:
       values:
           - name: Alpha
           - name: Beta
+
+paths:
+    - namespace: /com/example/all
+      segments:
+          - name: Item
+            value: item
+
+service_names:
+    - name: Default
+      value: com.example.All
+      description: >
+          The hosting service.

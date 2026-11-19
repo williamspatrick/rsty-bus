@@ -37,6 +37,13 @@ where
 }
 
 #[test]
+fn path_and_service_consts() {
+    assert_eq!(alltypes::PATH_NAMESPACE_PATH, "/com/example/all");
+    assert_eq!(alltypes::PATH_NAMESPACE_PATH_ITEM, "item");
+    assert_eq!(alltypes::SERVICE_NAME, "com.example.All");
+}
+
+#[test]
 fn generated_matches_fixture() {
     use std::path::Path;
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures");
