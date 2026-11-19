@@ -132,10 +132,10 @@ fn render_signal(dotted: &str, s: &crate::yaml::Signal) -> String {
 
 fn emits_attr(p: &crate::yaml::PropField) -> String {
     if p.flags.iter().any(|f| f == "const") {
-        return ", emits_changed_signal = \"const\"".into();
+        return "(emits_changed_signal = \"const\")".into();
     }
     if p.flags.iter().any(|f| f == "emits_invalidation") {
-        return ", emits_changed_signal = \"invalidates\"".into();
+        return "(emits_changed_signal = \"invalidates\")".into();
     }
     String::new()
 }

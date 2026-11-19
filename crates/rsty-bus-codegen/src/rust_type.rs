@@ -70,7 +70,7 @@ pub fn enum_rust_type(path: &str, iface: &str) -> String {
     let enum_name = parts.pop().unwrap_or_default().to_upper_camel_case();
     let mods: Vec<String> = parts
         .iter()
-        .map(|n| heck::AsSnakeCase(n).to_string())
+        .map(|n| crate::naming::module_segment(n))
         .collect();
     format!("crate::{}::{enum_name}", mods.join("::"))
 }

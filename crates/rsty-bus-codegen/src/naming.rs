@@ -62,6 +62,11 @@ pub fn fix_keyword(s: &str) -> String {
     }
 }
 
+/// Single module path segment: snake_case + keyword escape.
+pub fn module_segment(s: &str) -> String {
+    fix_keyword(&s.to_snake_case())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -105,5 +110,11 @@ mod tests {
             bus_name_to_module("xyz.openbmc_project.Sensor"),
             "xyz::openbmc_project::sensor"
         );
+    }
+
+    #[test]
+    fn keyword_module_segment() {
+        assert_eq!(module_segment("Type"), "type_");
+        assert_eq!(module_segment("Sensor"), "sensor");
     }
 }

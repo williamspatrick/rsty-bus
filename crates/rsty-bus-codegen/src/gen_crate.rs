@@ -56,7 +56,7 @@ fn snake_path(dotted: &str) -> PathBuf {
     let mut p = PathBuf::new();
     let mut parts: Vec<String> = dotted
         .split('.')
-        .map(|s| heck::AsSnakeCase(s).to_string())
+        .map(crate::naming::module_segment)
         .collect();
     let leaf = parts.pop().unwrap_or_default();
     for part in parts {
@@ -69,7 +69,7 @@ fn snake_path(dotted: &str) -> PathBuf {
 fn errors_file(dotted: &str) -> PathBuf {
     let mut parts: Vec<String> = dotted
         .split('.')
-        .map(|s| heck::AsSnakeCase(s).to_string())
+        .map(crate::naming::module_segment)
         .collect();
     let leaf = parts.pop().unwrap_or_default();
     let mut p = PathBuf::new();
@@ -83,7 +83,7 @@ fn errors_file(dotted: &str) -> PathBuf {
 fn events_file(dotted: &str) -> PathBuf {
     let mut parts: Vec<String> = dotted
         .split('.')
-        .map(|s| heck::AsSnakeCase(s).to_string())
+        .map(crate::naming::module_segment)
         .collect();
     let leaf = parts.pop().unwrap_or_default();
     let mut p = PathBuf::new();
