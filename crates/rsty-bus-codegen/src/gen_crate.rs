@@ -298,4 +298,40 @@ mod tests {
             .exists());
         let _ = std::fs::remove_dir_all(&out);
     }
+
+    #[test]
+    fn threshold_uses_renamed_key_enums() {
+        let root =
+            Path::new("/home/apwillia/local/sync/openbmc-sources/phosphor-dbus-interfaces/yaml");
+        let (_, iface) =
+            crate::yaml::load_interface(root, "xyz.openbmc_project.Common.Threshold").unwrap();
+        let proxy = crate::gen_proxy::render_proxy("xyz.openbmc_project.Common.Threshold", &iface);
+        assert!(proxy.contains("HashMap<TypeEnum,"));
+        let common =
+            crate::gen_common::render_common("xyz.openbmc_project.Common.Threshold", &iface);
+        assert!(common.contains("pub enum TypeEnum"));
+        assert!(common.contains("impl ::zbus::zvariant::Basic for TypeEnum"));
+    }
+
+    #[test]
+    fn virtual_media_fd_variant_stays_open() {
+        let root =
+            Path::new("/home/apwillia/local/sync/openbmc-sources/phosphor-dbus-interfaces/yaml");
+        let (_, iface) =
+            crate::yaml::load_interface(root, "xyz.openbmc_project.VirtualMedia.Legacy").unwrap();
+        let common =
+            crate::gen_common::render_common("xyz.openbmc_project.VirtualMedia.Legacy", &iface);
+        assert!(common.contains("MountFileDescriptorVariant"));
+        assert!(common.contains("OwnedValue"));
+    }
+
+    #[test]
+    fn update_method_uses_borrowed_fd() {
+        let root =
+            Path::new("/home/apwillia/local/sync/openbmc-sources/phosphor-dbus-interfaces/yaml");
+        let (_, iface) =
+            crate::yaml::load_interface(root, "xyz.openbmc_project.Software.Update").unwrap();
+        let proxy = crate::gen_proxy::render_proxy("xyz.openbmc_project.Software.Update", &iface);
+        assert!(proxy.contains("Fd<'_>"));
+    }
 }
