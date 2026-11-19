@@ -42,6 +42,19 @@ fn render_default_const(
 ) -> Option<String> {
     let default = prop.default.as_ref()?;
     let t = crate::dbus_type::parse(&prop.type_name).ok()?;
+    if matches!(
+        t,
+        crate::dbus_type::DbusType::String
+            | crate::dbus_type::DbusType::ObjectPath
+            | crate::dbus_type::DbusType::Signature
+    ) {
+        // No const String; emit the default as &str.
+        if let serde_yaml::Value::String(s) = default {
+            let name = format!("DEFAULT_{}", heck::AsShoutySnakeCase(prop.name.as_str()));
+            return Some(format!("pub const {name}: &str = {s:?};\n\n"));
+        }
+        return None;
+    }
     let ty = rust_type(&prop.type_name, dotted, None, false).ok()?;
     let expr = default_expr(dotted, iface, &t, default)?;
     let name = format!("DEFAULT_{}", heck::AsShoutySnakeCase(prop.name.as_str()));
@@ -68,8 +81,6 @@ fn default_expr(
         | (DbusType::Ssize, n) => int_default(t, n),
         (DbusType::Double, Y::Number(n)) => Some(n.to_string()),
         (DbusType::Double, Y::String(s)) => float_special(s),
-        (DbusType::String, Y::String(s)) => Some(format!("{s:?}")),
-        (DbusType::String, Y::Null) => None,
         (DbusType::Enum(path), Y::String(s)) => enum_default(dotted, iface, path, s),
         _ => None,
     }
@@ -377,11 +388,18 @@ mod tests {
             default: Some(Y::String("infinity".into())),
             ..Default::default()
         });
+        iface.properties.push(crate::yaml::PropField {
+            name: "Name".into(),
+            type_name: "string".into(),
+            default: Some(Y::String("hi".into())),
+            ..Default::default()
+        });
         let code = render_common("x.Y.Z", &iface);
         assert!(code.contains("pub const DEFAULT_ENABLED: bool = true;"));
         assert!(code.contains("pub const DEFAULT_COUNT: u32 = 42;"));
         assert!(code.contains("pub const DEFAULT_MAX: u64 = u64::MAX;"));
         assert!(code.contains("pub const DEFAULT_LIMIT: f64 = f64::INFINITY;"));
+        assert!(code.contains("pub const DEFAULT_NAME: &str = \"hi\";"));
     }
 
     #[test]
