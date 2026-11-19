@@ -6,6 +6,7 @@ use heck::ToUpperCamelCase;
 #[template(path = "error.txt")]
 struct ErrorTemplate {
     dotted: String,
+    prefix: String,
     kind: &'static str,
     type_name: &'static str,
     errors: Vec<ErrorVariant>,
@@ -18,12 +19,14 @@ struct ErrorVariant {
 
 fn error_template(
     dotted: &str,
+    prefix: String,
     kind: &'static str,
     type_name: &'static str,
     names: impl IntoIterator<Item = String>,
 ) -> String {
     ErrorTemplate {
         dotted: dotted.to_string(),
+        prefix,
         kind,
         type_name,
         errors: names
@@ -39,9 +42,12 @@ fn error_template(
 }
 
 /// Render `*.errors.yaml` as raisable `DBusError` types.
+///
+/// D-Bus names follow sdbusplus: `{iface}.Error.{Name}`.
 pub fn render_errors(dotted: &str, errors: &[ErrorEntry]) -> String {
     error_template(
         dotted,
+        format!("{dotted}.Error"),
         "Errors",
         "Errors",
         errors.iter().map(|e| e.name.clone()),
@@ -49,9 +55,12 @@ pub fn render_errors(dotted: &str, errors: &[ErrorEntry]) -> String {
 }
 
 /// Render `*.events.yaml` errors/events as raisable `DBusError` types.
+///
+/// D-Bus names follow sdbusplus: `{iface}.{Name}`.
 pub fn render_events(dotted: &str, events: &EventFile) -> String {
     error_template(
         dotted,
+        dotted.to_string(),
         "Events",
         "Events",
         events

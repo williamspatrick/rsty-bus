@@ -30,7 +30,7 @@ fn render(t: &DbusType, iface: &str, variant_hint: Option<&str>, ordered: bool) 
         DbusType::UnixFd => "::zbus::zvariant::OwnedFd".into(),
         DbusType::String => "::std::string::String".into(),
         DbusType::ObjectPath => "::zbus::zvariant::OwnedObjectPath".into(),
-        DbusType::Signature => "::zbus::zvariant::OwnedSignature".into(),
+        DbusType::Signature => "::zbus::zvariant::Signature".into(),
         DbusType::Array(inner) => {
             format!("::std::vec::Vec<{}>", render(inner, iface, None, false)?)
         }

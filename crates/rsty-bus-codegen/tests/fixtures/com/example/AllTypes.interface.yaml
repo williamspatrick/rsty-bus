@@ -1,0 +1,107 @@
+description: >
+    Kitchen-sink interface exercising every YAML type for protocol tests.
+
+methods:
+    - name: Transform
+      description: >
+          Exercise struct, array, dict, and multi-value returns.
+      parameters:
+          - name: Pair
+            type: struct[string, uint32]
+          - name: Opts
+            type: array[string]
+      returns:
+          - name: Table
+            type: dict[string, uint64]
+          - name: Ok
+            type: boolean
+      errors:
+          - self.Error.InvalidArgument
+    - name: Ping
+      description: >
+          No-reply method.
+      flags:
+          - no_reply
+
+properties:
+    - name: Flag
+      type: boolean
+      default: true
+    - name: Counter
+      type: uint32
+      default: 42
+    - name: Big
+      type: uint64
+      default: maxint
+    - name: Small
+      type: int16
+      default: -7
+    - name: Floor
+      type: int32
+      default: minint
+    - name: Ratio
+      type: double
+      default: 0.5
+    - name: Limit
+      type: double
+      default: infinity
+    - name: Label
+      type: string
+      default: hi
+    - name: Path
+      type: object_path
+    - name: Sig
+      type: signature
+    - name: Numbers
+      type: array[uint32]
+    - name: Unique
+      type: set[string]
+    - name: Lookup
+      type: dict[string, uint64]
+    - name: Pair
+      type: struct[int32, string]
+    - name: Choice
+      type: variant[boolean, string]
+    - name: Mode
+      type: variant[enum[self.Kind], enum[self.Other]]
+    - name: Pick
+      type: variant[set[enum[self.Kind]], string]
+    - name: KindProp
+      type: enum[self.Kind]
+      default: Fixed
+    - name: ReadOnlyProp
+      type: uint32
+      flags:
+          - readonly
+    - name: ConstProp
+      type: string
+      flags:
+          - const
+    - name: StaleProp
+      type: uint32
+      flags:
+          - emits_invalidation
+
+signals:
+    - name: Changed
+      description: >
+          Emitted when something changes.
+      properties:
+          - name: NewValue
+            type: uint32
+          - name: Label
+            type: string
+
+enumerations:
+    - name: Kind
+      description: >
+          A kind.
+      values:
+          - name: Fixed
+          - name: Variable
+    - name: Other
+      description: >
+          Another kind.
+      values:
+          - name: Alpha
+          - name: Beta

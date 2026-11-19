@@ -1,0 +1,25 @@
+version: 1.0.0
+
+errors:
+    - name: LimitReached
+      severity: warning
+      errno: EDOM
+      metadata:
+          - name: Limit
+            type: uint64
+            primary: true
+      en:
+          description: The limit was reached.
+          message: "Limit {Limit} was reached."
+
+events:
+    - name: ThresholdCrossed
+      severity: warning
+      errno: EDOM
+      metadata:
+          - name: Value
+            type: double
+            primary: true
+      en:
+          description: A threshold was crossed.
+          message: "Threshold crossed at {Value}."

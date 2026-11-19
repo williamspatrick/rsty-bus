@@ -1,0 +1,4 @@
+- name: InvalidArgument
+  description: Invalid argument was given.
+- name: TooBig
+  description: Value too big.
