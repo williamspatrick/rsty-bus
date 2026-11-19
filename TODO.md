@@ -144,6 +144,10 @@ Deliverable: a generated crate equivalent to `phosphor-dbus-interfaces`
       parse failures (`gen_crate::tests::discovers_known_interfaces`,
       full-crate generation test).
 - [x] Generate + `cargo check` all interfaces: zero errors, zero warnings.
+- [x] Live loopback e2e (`tests/e2e.rs`, `com.example.Calculator` fixture):
+      generated proxy drives methods, property get/set, and a signal against
+      a live server on a separate thread over bus-less p2p; generated server
+      defaults verified to return errors. C++ interop still open.
 - [ ] Behavioral tests against `sdbusplus` C++ bindings where feasible
       (Rust server <-> C++ client and vice versa).
 - [ ] `associations`, `paths::segments`, multi-`service_names`: verify with

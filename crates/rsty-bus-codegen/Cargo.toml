@@ -18,6 +18,7 @@ name = "rsty-bus"
 path = "src/main.rs"
 
 [dev-dependencies]
+futures-lite = "2"
 rsty-bus = { path = "../rsty-bus" }
 serde_yaml = "0.9"
 tokio = { version = "1", features = ["rt", "net", "time"] }

@@ -45,3 +45,12 @@ Deviations from the C++ generator, forced by `zbus` trait bounds:
 `set` is `Vec` (no uniqueness enforcement), `dict` is `HashMap`,
 `size`/`ssize` are fixed-width. Enums named `Type`/`Result`/`Error`/
 `Option`/`Value` are emitted as `*Enum`. See `TODO.md` for details.
+
+## Tests
+
+```sh
+cargo test  # unit tests
+cargo test -p rsty-bus-codegen --test e2e  # Calculator client/server on
+    # separate threads over a bus-less p2p Unix socket pair, plus a golden
+    # test pinning generator output for the fixture interface
+```
