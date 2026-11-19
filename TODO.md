@@ -100,8 +100,10 @@ except where D-Bus itself is untyped. Prefer generated enums/structs over
       (wire: D-Bus array/dict/struct).
 - [x] Top-level `variant[...]` -> closed generated enum with `Type`
       (`Variant` signature), `Serialize`/`Deserialize`, `From<Value>` /
-      `From<OwnedValue>`, `TryFrom<OwnedValue>`. Nested `variant` and
-      `unixfd`-in-`variant` stay open (`OwnedValue`).
+      `From<OwnedValue>`, `TryFrom<OwnedValue>` and `TryFrom<Value>`
+      (setters need the latter). Nested `variant` and `unixfd`-in-`variant`
+      stay open (`OwnedValue` fallthrough). Duplicate member shapes
+      disambiguated (`Int32`, `Int322`).
 - [x] Special defaults as `pub const DEFAULT_*` (`bool`/ints/`u64::MAX`-style
       `maxint`, `f64::NAN`/`INFINITY`/`EPSILON`, `&str` strings, local-enum
       values). Complex defaults (containers, paths) have no const form.
