@@ -34,8 +34,139 @@ pub fn render_common(dotted: &str, iface: &Interface) -> Result<String> {
     if !iface.properties.is_empty() {
         out.push_str(&render_properties(dotted, iface)?);
     }
+    out.push_str(&render_paths_and_services(dotted, iface)?);
     let _ = names;
     Ok(out)
+}
+
+/// `pub const PATH_*` / `pub const SERVICE_*` for paths and service names.
+///
+/// Mirrors sdbusplus `common.hpp` path/service-name constants, flattened to
+/// one const per entry (`PATH_<NAME>`, `PATH_<PARENT>_<SEGMENT>`).
+/// Invalid values fail generation, matching sdbusplus raising `ValueError`.
+fn render_paths_and_services(dotted: &str, iface: &Interface) -> Result<String> {
+    let mut out = String::new();
+    for p in &iface.paths {
+        let vp = validated_path(dotted, p)?;
+        let base = format!("PATH_{}", heck::AsShoutySnakeCase(vp.name.as_str()));
+        out.push_str(&format!(
+            "pub const {base}: &str = \"{v}\";\n\n",
+            v = vp.value
+        ));
+        for (seg_name, seg_value) in vp.segments {
+            let seg = format!("{base}_{}", heck::AsShoutySnakeCase(seg_name.as_str()));
+            out.push_str(&format!("pub const {seg}: &str = \"{seg_value}\";\n\n"));
+        }
+    }
+    let services = match &iface.service_names {
+        crate::yaml::ServiceNames::None => vec![],
+        crate::yaml::ServiceNames::Singleton { default, .. } => {
+            vec![("SERVICE_NAME".to_string(), default.clone())]
+        }
+        crate::yaml::ServiceNames::List(entries) if entries.len() == 1 => {
+            vec![("SERVICE_NAME".to_string(), entries[0].effective().1)]
+        }
+        crate::yaml::ServiceNames::List(entries) => entries
+            .iter()
+            .map(|e| {
+                let (n, v) = e.effective();
+                (
+                    format!("SERVICE_{}", heck::AsShoutySnakeCase(n.as_str())),
+                    v,
+                )
+            })
+            .collect(),
+    };
+    for (name, value) in services {
+        validated_service_name(dotted, &value)?;
+        out.push_str(&format!("pub const {name}: &str = \"{value}\";\n\n"));
+    }
+    Ok(out)
+}
+
+/// A path entry after sdbusplus-style normalization and validation.
+struct ValidatedPath {
+    name: String,
+    value: String,
+    segments: Vec<(String, String)>,
+}
+
+/// Effective `(const-name, value)` for a path entry, mirroring sdbusplus
+/// `Path`: `namespace:`/`instance:` entries are named `NamespacePath` /
+/// `InstancePath`, and empty segment values default to the snake-cased name.
+fn validated_path(dotted: &str, p: &crate::yaml::DbusPath) -> anyhow::Result<ValidatedPath> {
+    let (name, value) = match (&p.namespace, &p.instance) {
+        (Some(n), _) => ("NamespacePath".to_string(), n.clone()),
+        (None, Some(i)) => ("InstancePath".to_string(), i.clone()),
+        (None, None) => (p.name.clone(), p.value.clone()),
+    };
+    if value.is_empty() {
+        anyhow::bail!("{dotted}: invalid empty path");
+    }
+    if !value.starts_with('/') {
+        anyhow::bail!("{dotted}: paths must start with /: {value}");
+    }
+    check_path_segments(dotted, &value)?;
+    let mut segments = Vec::new();
+    for s in &p.segments {
+        if s.name.is_empty() {
+            anyhow::bail!("{dotted}: path segments need a name");
+        }
+        let v = if s.value.is_empty() {
+            heck::AsSnakeCase(s.name.as_str()).to_string()
+        } else {
+            s.value.clone()
+        };
+        if v.starts_with('/') {
+            anyhow::bail!("{dotted}: segments cannot start with /: {v}");
+        }
+        check_path_segments(dotted, &v)?;
+        segments.push((s.name.clone(), v));
+    }
+    Ok(ValidatedPath {
+        name,
+        value,
+        segments,
+    })
+}
+
+fn check_path_segments(dotted: &str, value: &str) -> anyhow::Result<()> {
+    // Validate each '/'-separated piece: non-empty, alnum/underscore only.
+    // A leading '/' produces one empty first piece, which is skipped.
+    for (i, piece) in value.split('/').enumerate() {
+        if i == 0 && value.starts_with('/') {
+            continue;
+        }
+        if piece.is_empty() {
+            anyhow::bail!("{dotted}: paths cannot have consecutive /: {value}");
+        }
+        if piece
+            .chars()
+            .any(|c| !(c.is_ascii_alphanumeric() || c == '_'))
+        {
+            anyhow::bail!("{dotted}: path contains illegal characters: {value}");
+        }
+    }
+    Ok(())
+}
+
+/// Mirror of sdbusplus `ServiceName` validation.
+fn validated_service_name(dotted: &str, value: &str) -> anyhow::Result<()> {
+    if value.is_empty() {
+        anyhow::bail!("{dotted}: invalid empty service-name");
+    }
+    for s in value.split('.') {
+        if s.is_empty() {
+            anyhow::bail!("{dotted}: service names cannot have consecutive .: {value}");
+        }
+        if s.chars().any(|c| !(c.is_ascii_alphanumeric() || c == '_')) {
+            anyhow::bail!("{dotted}: service name contains illegal characters: {value}");
+        }
+        if s.chars().next().is_some_and(|c| c.is_ascii_digit()) {
+            anyhow::bail!("{dotted}: service name segments may not start with a number: {value}");
+        }
+    }
+    Ok(())
 }
 
 /// `pub struct <Class>Properties` + batch unpack from a property map.
@@ -416,6 +547,99 @@ fn render_enum(iface: &str, enum_name: &str, values: &[&str]) -> Result<String> 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn iface_with_paths() -> Interface {
+        Interface {
+            paths: vec![
+                crate::yaml::DbusPath {
+                    namespace: Some("/com/example/things".into()),
+                    segments: vec![crate::yaml::PathSegment {
+                        name: "Item".into(),
+                        value: "item".into(),
+                        ..Default::default()
+                    }],
+                    ..Default::default()
+                },
+                crate::yaml::DbusPath {
+                    instance: Some("/com/example/singleton".into()),
+                    ..Default::default()
+                },
+                crate::yaml::DbusPath {
+                    name: "Plain".into(),
+                    value: "/com/example/plain".into(),
+                    ..Default::default()
+                },
+            ],
+            service_names: crate::yaml::ServiceNames::List(vec![
+                crate::yaml::ServiceName {
+                    name: "First".into(),
+                    value: "com.example.First".into(),
+                    ..Default::default()
+                },
+                crate::yaml::ServiceName {
+                    name: "Second".into(),
+                    value: "com.example.Second".into(),
+                    ..Default::default()
+                },
+            ]),
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn renders_path_and_service_consts() {
+        let code = render_common("x.Y.Z", &iface_with_paths()).unwrap();
+        assert!(code.contains("pub const PATH_NAMESPACE_PATH: &str = \"/com/example/things\";"));
+        assert!(code.contains("pub const PATH_NAMESPACE_PATH_ITEM: &str = \"item\";"));
+        assert!(code.contains("pub const PATH_INSTANCE_PATH: &str = \"/com/example/singleton\";"));
+        assert!(code.contains("pub const PATH_PLAIN: &str = \"/com/example/plain\";"));
+        assert!(code.contains("pub const SERVICE_FIRST: &str = \"com.example.First\";"));
+        assert!(code.contains("pub const SERVICE_SECOND: &str = \"com.example.Second\";"));
+    }
+
+    #[test]
+    fn singleton_service_gets_plain_name() {
+        let iface = Interface {
+            service_names: crate::yaml::ServiceNames::Singleton {
+                default: "com.example.Single".into(),
+                description: String::new(),
+            },
+            ..Default::default()
+        };
+        let code = render_common("x.Y.Z", &iface).unwrap();
+        assert!(code.contains("pub const SERVICE_NAME: &str = \"com.example.Single\";"));
+    }
+
+    #[test]
+    fn default_service_list_form_gets_plain_name() {
+        // `service_names: [{default: ...}]`, the ObjectMapper shape.
+        let iface = Interface {
+            service_names: crate::yaml::ServiceNames::List(vec![crate::yaml::ServiceName {
+                default: Some("com.example.Single".into()),
+                ..Default::default()
+            }]),
+            ..Default::default()
+        };
+        let code = render_common("x.Y.Z", &iface).unwrap();
+        assert!(code.contains("pub const SERVICE_NAME: &str = \"com.example.Single\";"));
+    }
+
+    #[test]
+    fn rejects_bad_paths_and_services() {
+        for yaml in [
+            "paths: [{value: ''}]",
+            "paths: [{value: 'relative/no/leading/slash'}]",
+            "paths: [{value: '/a//b'}]",
+            "paths: [{value: '/has space'}]",
+            "service_names: [{name: X, value: ''}]",
+            "service_names: [{name: X, value: 'bad..dots'}]",
+            "service_names: [{name: X, value: '9bad.start'}]",
+            "service_names: [{name: X, value: 'has space'}]",
+        ] {
+            let iface: Interface = serde_yaml::from_str(yaml).unwrap();
+            assert!(render_common("x.Y.Z", &iface).is_err(), "{yaml}");
+        }
+    }
 
     #[test]
     fn object_path_default_not_used_as_field_value() {
