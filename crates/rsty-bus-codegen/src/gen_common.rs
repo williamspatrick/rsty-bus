@@ -73,11 +73,13 @@ fn render_variant_enum(_iface: &str, name: &str, items: &[DbusType]) -> String {
     let mut cases: Vec<(String, String)> = Vec::new();
     for (i, t) in items.iter().enumerate() {
         let case = variant_case_name(t, i);
-        let mut ty = rust_type(&dbus_type_to_yaml(t), _iface, None, false)
-            .unwrap_or("::zbus::zvariant::OwnedValue".into());
-        if ty == "f64" {
-            ty = "::rsty_bus::OrderedDouble".into();
-        }
+        let ty = if matches!(t, DbusType::UnixFd) {
+            // Owned fds are neither Clone nor convertible; keep this member open.
+            "::zbus::zvariant::OwnedValue".into()
+        } else {
+            rust_type(&dbus_type_to_yaml(t), _iface, None, false)
+                .unwrap_or("::zbus::zvariant::OwnedValue".into())
+        };
         cases.push((case.clone(), ty.clone()));
         out.push_str(&format!("    {case}({ty}),\n"));
     }
@@ -154,7 +156,7 @@ fn dbus_type_to_yaml(t: &DbusType) -> String {
 }
 
 fn render_enum(iface: &str, enum_name: &str, values: &[&str]) -> String {
-    let ty = enum_name.to_upper_camel_case();
+    let ty = crate::rust_type::safe_enum_name(&enum_name.to_upper_camel_case());
     let mut out = String::new();
     out.push_str("#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]\n");
     out.push_str(&format!("pub enum {ty} {{\n"));
@@ -183,6 +185,9 @@ fn render_enum(iface: &str, enum_name: &str, values: &[&str]) -> String {
     out.push_str("            _ => None,\n        }\n    }\n}\n\n");
     out.push_str(&format!(
         "impl ::zbus::zvariant::Type for {ty} {{\n    const SIGNATURE: &'static ::zbus::zvariant::Signature = &::zbus::zvariant::Signature::Str;\n}}\n\n"
+    ));
+    out.push_str(&format!(
+        "impl ::zbus::zvariant::Basic for {ty} {{\n    const SIGNATURE_CHAR: char = 's';\n    const SIGNATURE_STR: &'static str = \"s\";\n}}\n\n"
     ));
     out.push_str(&format!(
         "impl<'a> ::std::convert::TryFrom<::zbus::zvariant::Value<'a>> for {ty} {{\n    type Error = ::zbus::zvariant::Error;\n    fn try_from(v: ::zbus::zvariant::Value<'a>) -> ::std::result::Result<Self, ::zbus::zvariant::Error> {{\n        match v {{\n            ::zbus::zvariant::Value::Str(s) => Self::from_str(&s).ok_or(::zbus::zvariant::Error::IncorrectType),\n            _ => Err(::zbus::zvariant::Error::IncorrectType),\n        }}\n    }}\n}}\n\n"

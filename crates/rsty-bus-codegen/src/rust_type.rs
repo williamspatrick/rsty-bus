@@ -60,16 +60,35 @@ fn render(t: &DbusType, iface: &str, variant_hint: Option<&str>, ordered: bool) 
 /// Resolve `enum[...]` to a Rust type path.
 pub fn enum_rust_type(path: &str, iface: &str) -> String {
     if let Some(local) = path.strip_prefix("self.") {
-        return local.to_upper_camel_case();
+        return safe_enum_name(&local.to_upper_camel_case());
     }
     let _ = iface;
     let mut parts: Vec<String> = path.split('.').map(str::to_string).collect();
-    let enum_name = parts.pop().unwrap_or_default().to_upper_camel_case();
+    let enum_name = safe_enum_name(&parts.pop().unwrap_or_default().to_upper_camel_case());
     let mods: Vec<String> = parts
         .iter()
         .map(|n| crate::naming::module_segment(n))
         .collect();
     format!("crate::{}::{enum_name}", mods.join("::"))
+}
+
+/// Some YAML enum names collide with Rust/prelude/zbus names that are in
+/// scope inside `#[proxy]`/`#[interface]` expansions (`Type`, `Result`).
+/// Suffix those with `Enum`; the D-Bus string values are unchanged.
+pub fn safe_enum_name(camel: &str) -> String {
+    match camel {
+        "Type" | "Result" | "Error" | "Option" | "Value" => format!("{camel}Enum"),
+        _ => camel.to_string(),
+    }
+}
+
+/// Map a method/signal parameter type. File descriptors are borrowed.
+pub fn rust_param_type(type_name: &str, iface: &str, variant_hint: Option<&str>) -> Result<String> {
+    let t = parse(type_name)?;
+    if matches!(t, DbusType::UnixFd) {
+        return Ok("::zbus::zvariant::Fd<'_>".into());
+    }
+    render(&t, iface, variant_hint, false)
 }
 
 /// Deterministic closed-variant enum name for each usage site.
@@ -120,7 +139,9 @@ pub fn variant_case_name(t: &DbusType, idx: usize) -> String {
         DbusType::Dict(_, _) => format!("Dict{idx}"),
         DbusType::Struct(_) => format!("Struct{idx}"),
         DbusType::Variant(_) => format!("Variant{idx}"),
-        DbusType::Enum(p) => p.rsplit('.').next().unwrap_or("Enum").to_upper_camel_case(),
+        DbusType::Enum(p) => {
+            safe_enum_name(&p.rsplit('.').next().unwrap_or("Enum").to_upper_camel_case())
+        }
     }
 }
 
@@ -169,6 +190,29 @@ mod tests {
         assert_eq!(
             rust_type("enum[self.Unit]", "x.Y", None, false).unwrap(),
             "Unit"
+        );
+    }
+
+    #[test]
+    fn colliding_enums_renamed() {
+        assert_eq!(safe_enum_name("Type"), "TypeEnum");
+        assert_eq!(safe_enum_name("Result"), "ResultEnum");
+        assert_eq!(safe_enum_name("Unit"), "Unit");
+        assert_eq!(
+            rust_type("enum[self.Type]", "x.Y", None, false).unwrap(),
+            "TypeEnum"
+        );
+    }
+
+    #[test]
+    fn fd_params_borrowed() {
+        assert_eq!(
+            rust_param_type("unixfd", "x.Y", None).unwrap(),
+            "::zbus::zvariant::Fd<'_>"
+        );
+        assert_eq!(
+            rust_type("unixfd", "x.Y", None, false).unwrap(),
+            "::zbus::zvariant::OwnedFd"
         );
     }
 

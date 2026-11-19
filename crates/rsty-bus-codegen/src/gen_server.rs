@@ -1,7 +1,7 @@
 use crate::naming::Names;
 use crate::rust_type::{
-    rust_type, variant_name_for_param, variant_name_for_property, variant_name_for_return,
-    variant_name_for_signal_prop,
+    rust_param_type, rust_type, variant_name_for_param, variant_name_for_property,
+    variant_name_for_return, variant_name_for_signal_prop,
 };
 use crate::yaml::Interface;
 
@@ -33,7 +33,7 @@ fn render_method(dotted: &str, m: &crate::yaml::Method) -> String {
     let mut params = Vec::new();
     for p in &m.parameters {
         let hint = variant_name_for_param(&m.name, &p.name);
-        let t = rust_type(&p.type_name, dotted, Some(&hint), false)
+        let t = rust_param_type(&p.type_name, dotted, Some(&hint))
             .unwrap_or("::zbus::zvariant::OwnedValue".into());
         let n = crate::naming::fix_keyword(&heck::AsSnakeCase(p.name.as_str()).to_string());
         params.push(format!("{n}: {t}"));
@@ -115,7 +115,7 @@ fn render_signal(dotted: &str, s: &crate::yaml::Signal) -> String {
         .map(|p| {
             let n = crate::naming::fix_keyword(&heck::AsSnakeCase(p.name.as_str()).to_string());
             let hint = variant_name_for_signal_prop(&s.name, &p.name);
-            let t = rust_type(&p.type_name, dotted, Some(&hint), false)
+            let t = rust_param_type(&p.type_name, dotted, Some(&hint))
                 .unwrap_or("::zbus::zvariant::OwnedValue".into());
             format!("{n}: {t}")
         })
