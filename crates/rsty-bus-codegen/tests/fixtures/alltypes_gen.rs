@@ -416,6 +416,166 @@ pub const DEFAULT_LABEL: &str = "hi";
 
 pub const DEFAULT_KIND_PROP: Kind = Kind::Fixed;
 
+#[derive(Debug, Clone, PartialEq)]
+pub struct AllTypesProperties {
+
+    pub flag: bool,
+
+    pub counter: u32,
+
+    pub big: u64,
+
+    pub small: i16,
+
+    pub floor: i32,
+
+    pub ratio: f64,
+
+    pub limit: f64,
+
+    pub label: ::std::string::String,
+
+    pub path: ::zbus::zvariant::OwnedObjectPath,
+
+    pub sig: ::zbus::zvariant::Signature,
+
+    pub numbers: ::std::vec::Vec<u32>,
+
+    pub unique: ::std::vec::Vec<::std::string::String>,
+
+    pub lookup: ::std::collections::HashMap<::std::string::String, u64>,
+
+    pub pair: (i32, ::std::string::String),
+
+    pub choice: ChoiceVariant,
+
+    pub mode: ModeVariant,
+
+    pub pick: PickVariant,
+
+    pub kind_prop: Kind,
+
+    pub read_only_prop: u32,
+
+    pub const_prop: ::std::string::String,
+
+    pub stale_prop: u32,
+
+}
+
+impl ::std::convert::TryFrom<::std::collections::HashMap<::std::string::String, ::zbus::zvariant::OwnedValue>> for AllTypesProperties {
+    type Error = ::zbus::zvariant::Error;
+    fn try_from(map: ::std::collections::HashMap<::std::string::String, ::zbus::zvariant::OwnedValue>) -> ::std::result::Result<Self, Self::Error> {
+        Ok(Self {
+
+            flag: match map.get("Flag") {
+                Some(v) => <bool as ::std::convert::TryFrom<::zbus::zvariant::OwnedValue>>::try_from(v.clone())?,
+                None => DEFAULT_FLAG,
+            },
+
+            counter: match map.get("Counter") {
+                Some(v) => <u32 as ::std::convert::TryFrom<::zbus::zvariant::OwnedValue>>::try_from(v.clone())?,
+                None => DEFAULT_COUNTER,
+            },
+
+            big: match map.get("Big") {
+                Some(v) => <u64 as ::std::convert::TryFrom<::zbus::zvariant::OwnedValue>>::try_from(v.clone())?,
+                None => DEFAULT_BIG,
+            },
+
+            small: match map.get("Small") {
+                Some(v) => <i16 as ::std::convert::TryFrom<::zbus::zvariant::OwnedValue>>::try_from(v.clone())?,
+                None => DEFAULT_SMALL,
+            },
+
+            floor: match map.get("Floor") {
+                Some(v) => <i32 as ::std::convert::TryFrom<::zbus::zvariant::OwnedValue>>::try_from(v.clone())?,
+                None => DEFAULT_FLOOR,
+            },
+
+            ratio: match map.get("Ratio") {
+                Some(v) => <f64 as ::std::convert::TryFrom<::zbus::zvariant::OwnedValue>>::try_from(v.clone())?,
+                None => DEFAULT_RATIO,
+            },
+
+            limit: match map.get("Limit") {
+                Some(v) => <f64 as ::std::convert::TryFrom<::zbus::zvariant::OwnedValue>>::try_from(v.clone())?,
+                None => DEFAULT_LIMIT,
+            },
+
+            label: match map.get("Label") {
+                Some(v) => <::std::string::String as ::std::convert::TryFrom<::zbus::zvariant::OwnedValue>>::try_from(v.clone())?,
+                None => DEFAULT_LABEL.to_owned(),
+            },
+
+            path: match map.get("Path") {
+                Some(v) => <::zbus::zvariant::OwnedObjectPath as ::std::convert::TryFrom<::zbus::zvariant::OwnedValue>>::try_from(v.clone())?,
+                None => return ::std::result::Result::Err(::zbus::zvariant::Error::IncorrectType),
+            },
+
+            sig: match map.get("Sig") {
+                Some(v) => <::zbus::zvariant::Signature as ::std::convert::TryFrom<::zbus::zvariant::OwnedValue>>::try_from(v.clone())?,
+                None => return ::std::result::Result::Err(::zbus::zvariant::Error::IncorrectType),
+            },
+
+            numbers: match map.get("Numbers") {
+                Some(v) => <::std::vec::Vec<u32> as ::std::convert::TryFrom<::zbus::zvariant::OwnedValue>>::try_from(v.clone())?,
+                None => return ::std::result::Result::Err(::zbus::zvariant::Error::IncorrectType),
+            },
+
+            unique: match map.get("Unique") {
+                Some(v) => <::std::vec::Vec<::std::string::String> as ::std::convert::TryFrom<::zbus::zvariant::OwnedValue>>::try_from(v.clone())?,
+                None => return ::std::result::Result::Err(::zbus::zvariant::Error::IncorrectType),
+            },
+
+            lookup: match map.get("Lookup") {
+                Some(v) => <::std::collections::HashMap<::std::string::String, u64> as ::std::convert::TryFrom<::zbus::zvariant::OwnedValue>>::try_from(v.clone())?,
+                None => return ::std::result::Result::Err(::zbus::zvariant::Error::IncorrectType),
+            },
+
+            pair: match map.get("Pair") {
+                Some(v) => <(i32, ::std::string::String) as ::std::convert::TryFrom<::zbus::zvariant::OwnedValue>>::try_from(v.clone())?,
+                None => return ::std::result::Result::Err(::zbus::zvariant::Error::IncorrectType),
+            },
+
+            choice: match map.get("Choice") {
+                Some(v) => <ChoiceVariant as ::std::convert::TryFrom<::zbus::zvariant::OwnedValue>>::try_from(v.clone())?,
+                None => return ::std::result::Result::Err(::zbus::zvariant::Error::IncorrectType),
+            },
+
+            mode: match map.get("Mode") {
+                Some(v) => <ModeVariant as ::std::convert::TryFrom<::zbus::zvariant::OwnedValue>>::try_from(v.clone())?,
+                None => return ::std::result::Result::Err(::zbus::zvariant::Error::IncorrectType),
+            },
+
+            pick: match map.get("Pick") {
+                Some(v) => <PickVariant as ::std::convert::TryFrom<::zbus::zvariant::OwnedValue>>::try_from(v.clone())?,
+                None => return ::std::result::Result::Err(::zbus::zvariant::Error::IncorrectType),
+            },
+
+            kind_prop: match map.get("KindProp") {
+                Some(v) => <Kind as ::std::convert::TryFrom<::zbus::zvariant::OwnedValue>>::try_from(v.clone())?,
+                None => DEFAULT_KIND_PROP,
+            },
+
+            read_only_prop: match map.get("ReadOnlyProp") {
+                Some(v) => <u32 as ::std::convert::TryFrom<::zbus::zvariant::OwnedValue>>::try_from(v.clone())?,
+                None => return ::std::result::Result::Err(::zbus::zvariant::Error::IncorrectType),
+            },
+
+            const_prop: match map.get("ConstProp") {
+                Some(v) => <::std::string::String as ::std::convert::TryFrom<::zbus::zvariant::OwnedValue>>::try_from(v.clone())?,
+                None => return ::std::result::Result::Err(::zbus::zvariant::Error::IncorrectType),
+            },
+
+            stale_prop: match map.get("StaleProp") {
+                Some(v) => <u32 as ::std::convert::TryFrom<::zbus::zvariant::OwnedValue>>::try_from(v.clone())?,
+                None => return ::std::result::Result::Err(::zbus::zvariant::Error::IncorrectType),
+            },
+
+        })
+    }
+}
 
 // Async proxy for `com.example.AllTypes`.
 #[::zbus::proxy(interface = "com.example.AllTypes", assume_defaults = true)]
@@ -573,6 +733,24 @@ pub trait AllTypesProxy {
     #[zbus(name = "Changed", signal)]
     fn changed(&self, new_value: u32, label: ::std::string::String) -> ::zbus::Result<()>;
 
+}
+pub trait AllTypesProxyExt {
+    /// Fetch all properties in a single round trip.
+    async fn properties(&self) -> ::zbus::Result<AllTypesProperties>;
+}
+
+impl AllTypesProxyExt for AllTypesProxyProxy<'_> {
+    async fn properties(&self) -> ::zbus::Result<AllTypesProperties> {
+        let inner = self.inner();
+        let map = ::zbus::fdo::PropertiesProxy::builder(inner.connection())
+            .destination(inner.destination().to_owned())?
+            .path(inner.path().to_owned())?
+            .build()
+            .await?
+            .get_all(inner.interface().clone())
+            .await?;
+        AllTypesProperties::try_from(map).map_err(::zbus::Error::from)
+    }
 }
 
 pub struct AllTypesServer;

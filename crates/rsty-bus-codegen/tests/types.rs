@@ -227,3 +227,138 @@ fn error_names_are_fqdn() {
         "com.example.AllTypes.ThresholdCrossed"
     );
 }
+
+fn ov<T>(v: T) -> zvariant::OwnedValue
+where
+    T: Into<zvariant::Value<'static>>,
+{
+    let val: zvariant::Value<'static> = v.into();
+    zvariant::OwnedValue::try_from(val).expect("convertible")
+}
+
+fn full_properties_map() -> std::collections::HashMap<String, zvariant::OwnedValue> {
+    use std::collections::HashMap;
+    let mut map = HashMap::new();
+    map.insert("Flag".into(), ov(true));
+    map.insert("Counter".into(), ov(42u32));
+    map.insert("Big".into(), ov(u64::MAX));
+    map.insert("Small".into(), ov(-7i16));
+    map.insert("Floor".into(), ov(i32::MIN));
+    map.insert("Ratio".into(), ov(0.5f64));
+    map.insert("Limit".into(), ov(f64::INFINITY));
+    map.insert("Label".into(), ov("hi".to_string()));
+    map.insert(
+        "Path".into(),
+        ov(zvariant::OwnedObjectPath::try_from("/com/example/all").unwrap()),
+    );
+    map.insert(
+        "Sig".into(),
+        ov(zvariant::Signature::try_from("a{sv}").unwrap()),
+    );
+    map.insert("Numbers".into(), ov(vec![1u32, 2u32]));
+    map.insert("Unique".into(), ov(vec!["a".to_string(), "b".to_string()]));
+    map.insert(
+        "Lookup".into(),
+        ov(HashMap::from([("k".to_string(), 1u64)])),
+    );
+    map.insert("Pair".into(), {
+        let strukt = zvariant::Structure::from((7i32, "seven".to_string()));
+        zvariant::OwnedValue::try_from(zvariant::Value::from(strukt)).unwrap()
+    });
+    map.insert("Choice".into(), ov(ChoiceVariant::Boolean(true)));
+    map.insert("Mode".into(), ov(ModeVariant::Kind(Kind::Fixed)));
+    map.insert("Pick".into(), ov(PickVariant::Set0(vec![Kind::Variable])));
+    map.insert("KindProp".into(), ov(Kind::Variable));
+    map.insert("ReadOnlyProp".into(), ov(1u32));
+    map.insert("ConstProp".into(), ov("c".to_string()));
+    map.insert("StaleProp".into(), ov(2u32));
+    map
+}
+
+#[test]
+fn properties_unpack_roundtrip() {
+    use std::convert::TryFrom;
+    let props = alltypes::AllTypesProperties::try_from(full_properties_map()).unwrap();
+    assert!(props.flag);
+    assert_eq!(props.counter, 42);
+    assert_eq!(props.big, u64::MAX);
+    assert_eq!(props.small, -7);
+    assert_eq!(props.floor, i32::MIN);
+    assert_eq!(props.ratio, 0.5);
+    assert_eq!(props.limit, f64::INFINITY);
+    assert_eq!(props.label, "hi");
+    assert_eq!(props.path.as_str(), "/com/example/all");
+    assert_eq!(props.sig.to_string(), "a{sv}");
+    assert_eq!(props.numbers, vec![1u32, 2u32]);
+    assert_eq!(props.unique, vec!["a".to_string(), "b".to_string()]);
+    assert_eq!(props.lookup.get("k"), Some(&1u64));
+    assert_eq!(props.pair, (7i32, "seven".to_string()));
+    assert_eq!(props.choice, ChoiceVariant::Boolean(true));
+    assert_eq!(props.mode, ModeVariant::Kind(Kind::Fixed));
+    assert_eq!(props.pick, PickVariant::Set0(vec![Kind::Variable]));
+    assert_eq!(props.kind_prop, Kind::Variable);
+    assert_eq!(props.read_only_prop, 1);
+    assert_eq!(props.const_prop, "c");
+    assert_eq!(props.stale_prop, 2);
+}
+
+#[test]
+fn properties_missing_with_default_falls_back() {
+    use std::convert::TryFrom;
+    let mut map = full_properties_map();
+    map.remove("Label");
+    map.remove("Counter");
+    let props = alltypes::AllTypesProperties::try_from(map).unwrap();
+    assert_eq!(props.label, "hi");
+    assert_eq!(props.counter, 42);
+}
+
+#[test]
+fn properties_missing_without_default_errors() {
+    use std::convert::TryFrom;
+    let mut map = full_properties_map();
+    map.remove("Path");
+    assert!(alltypes::AllTypesProperties::try_from(map).is_err());
+}
+
+#[test]
+fn properties_wrong_type_errors() {
+    use std::convert::TryFrom;
+    let mut map = full_properties_map();
+    map.insert("Counter".into(), ov("not a number".to_string()));
+    assert!(alltypes::AllTypesProperties::try_from(map).is_err());
+}
+
+#[test]
+fn properties_ignores_unknown_keys() {
+    use std::convert::TryFrom;
+    let mut map = full_properties_map();
+    map.insert("Bogus".into(), ov(1u8));
+    assert!(alltypes::AllTypesProperties::try_from(map).is_ok());
+}
+
+#[test]
+fn unpack_interface_from_managed_objects() {
+    use std::collections::HashMap;
+    use zbus::names::OwnedInterfaceName;
+    let mut ifaces: HashMap<OwnedInterfaceName, HashMap<String, zvariant::OwnedValue>> =
+        HashMap::new();
+    ifaces.insert(
+        OwnedInterfaceName::try_from("com.example.AllTypes").unwrap(),
+        full_properties_map(),
+    );
+    let mut objects: zbus::fdo::ManagedObjects = HashMap::new();
+    objects.insert(
+        zvariant::OwnedObjectPath::try_from("/com/example/all").unwrap(),
+        ifaces,
+    );
+    let props: alltypes::AllTypesProperties =
+        rsty_bus::unpack_interface(&objects, "/com/example/all", "com.example.AllTypes").unwrap();
+    assert_eq!(props.counter, 42);
+    assert!(rsty_bus::unpack_interface::<alltypes::AllTypesProperties>(
+        &objects,
+        "/com/example/missing",
+        "com.example.AllTypes"
+    )
+    .is_err());
+}

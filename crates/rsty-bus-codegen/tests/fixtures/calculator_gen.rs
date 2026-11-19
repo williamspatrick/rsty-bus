@@ -323,6 +323,47 @@ impl<'a> ::std::convert::TryFrom<::zbus::zvariant::Value<'a>> for HistoryVariant
 }
 pub const DEFAULT_PRECISION: u32 = 2;
 
+#[derive(Debug, Clone, PartialEq)]
+pub struct CalculatorProperties {
+
+    pub precision: u32,
+
+    pub mac_address: ::std::string::String,
+
+    pub mode: ModeVariant,
+
+    pub history: HistoryVariant,
+
+}
+
+impl ::std::convert::TryFrom<::std::collections::HashMap<::std::string::String, ::zbus::zvariant::OwnedValue>> for CalculatorProperties {
+    type Error = ::zbus::zvariant::Error;
+    fn try_from(map: ::std::collections::HashMap<::std::string::String, ::zbus::zvariant::OwnedValue>) -> ::std::result::Result<Self, Self::Error> {
+        Ok(Self {
+
+            precision: match map.get("Precision") {
+                Some(v) => <u32 as ::std::convert::TryFrom<::zbus::zvariant::OwnedValue>>::try_from(v.clone())?,
+                None => DEFAULT_PRECISION,
+            },
+
+            mac_address: match map.get("MACAddress") {
+                Some(v) => <::std::string::String as ::std::convert::TryFrom<::zbus::zvariant::OwnedValue>>::try_from(v.clone())?,
+                None => return ::std::result::Result::Err(::zbus::zvariant::Error::IncorrectType),
+            },
+
+            mode: match map.get("Mode") {
+                Some(v) => <ModeVariant as ::std::convert::TryFrom<::zbus::zvariant::OwnedValue>>::try_from(v.clone())?,
+                None => return ::std::result::Result::Err(::zbus::zvariant::Error::IncorrectType),
+            },
+
+            history: match map.get("History") {
+                Some(v) => <HistoryVariant as ::std::convert::TryFrom<::zbus::zvariant::OwnedValue>>::try_from(v.clone())?,
+                None => return ::std::result::Result::Err(::zbus::zvariant::Error::IncorrectType),
+            },
+
+        })
+    }
+}
 
 // Async proxy for `com.example.Calculator`.
 #[::zbus::proxy(interface = "com.example.Calculator", assume_defaults = true)]
@@ -367,6 +408,24 @@ pub trait CalculatorProxy {
     #[zbus(name = "Computed", signal)]
     fn computed(&self, quotient: f64) -> ::zbus::Result<()>;
 
+}
+pub trait CalculatorProxyExt {
+    /// Fetch all properties in a single round trip.
+    async fn properties(&self) -> ::zbus::Result<CalculatorProperties>;
+}
+
+impl CalculatorProxyExt for CalculatorProxyProxy<'_> {
+    async fn properties(&self) -> ::zbus::Result<CalculatorProperties> {
+        let inner = self.inner();
+        let map = ::zbus::fdo::PropertiesProxy::builder(inner.connection())
+            .destination(inner.destination().to_owned())?
+            .path(inner.path().to_owned())?
+            .build()
+            .await?
+            .get_all(inner.interface().clone())
+            .await?;
+        CalculatorProperties::try_from(map).map_err(::zbus::Error::from)
+    }
 }
 
 pub struct CalculatorServer;

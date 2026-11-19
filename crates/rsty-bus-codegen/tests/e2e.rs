@@ -13,7 +13,9 @@ use futures_lite::StreamExt;
 #[path = "fixtures/calculator_gen.rs"]
 mod calculator;
 
-use calculator::{CalculatorProxyProxy, CalculatorServer};
+use calculator::{
+    CalculatorProperties, CalculatorProxyExt, CalculatorProxyProxy, CalculatorServer,
+};
 
 /// The checked-in bindings must match fresh generator output.
 #[test]
@@ -217,6 +219,11 @@ fn calculator_e2e() {
                     .unwrap();
                 assert!(xml.contains("name=\"MACAddress\""));
                 assert!(!xml.contains("MacAddress"));
+
+                // One-shot properties fetch instead of N round trips.
+                let all: CalculatorProperties = proxy.properties().await.unwrap();
+                assert_eq!(all.precision, 4);
+                assert_eq!(all.mac_address, "00:11:22:33:44:55");
 
                 // Closed variant enums round-trip over the wire.
                 match proxy.mode().await.unwrap() {
