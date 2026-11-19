@@ -45,6 +45,7 @@ fn generated_matches_fixture() {
 
 struct Calculator {
     precision: Mutex<u32>,
+    mac: Mutex<String>,
 }
 
 #[zbus::interface(name = "com.example.Calculator")]
@@ -75,6 +76,17 @@ impl Calculator {
     #[zbus(property)]
     async fn set_precision(&self, value: u32) -> zbus::fdo::Result<()> {
         *self.precision.lock().unwrap() = value;
+        Ok(())
+    }
+
+    #[zbus(name = "MACAddress", property)]
+    async fn mac_address(&self) -> zbus::fdo::Result<String> {
+        Ok(self.mac.lock().unwrap().clone())
+    }
+
+    #[zbus(name = "MACAddress", property)]
+    async fn set_mac_address(&self, value: String) -> zbus::fdo::Result<()> {
+        *self.mac.lock().unwrap() = value;
         Ok(())
     }
 
@@ -121,6 +133,7 @@ fn calculator_e2e() {
                         "/com/example/Calculator",
                         Calculator {
                             precision: Mutex::new(calculator::DEFAULT_PRECISION),
+                            mac: Mutex::new("00:11:22:33:44:55".to_string()),
                         },
                     )
                     .unwrap()
@@ -176,6 +189,22 @@ fn calculator_e2e() {
                 assert_eq!(proxy.precision().await.unwrap(), 2);
                 proxy.set_precision(4).await.unwrap();
                 assert_eq!(proxy.precision().await.unwrap(), 4);
+
+                // Acronym member keeps its exact D-Bus name on the wire.
+                assert_eq!(proxy.mac_address().await.unwrap(), "00:11:22:33:44:55");
+                let xml = zbus::fdo::IntrospectableProxy::builder(&conn)
+                    .destination("com.example.Calculator")
+                    .unwrap()
+                    .path("/com/example/Calculator")
+                    .unwrap()
+                    .build()
+                    .await
+                    .unwrap()
+                    .introspect()
+                    .await
+                    .unwrap();
+                assert!(xml.contains("name=\"MACAddress\""));
+                assert!(!xml.contains("MacAddress"));
 
                 // The generated server defaults return errors.
                 let defaults = CalculatorProxyProxy::builder(&conn)

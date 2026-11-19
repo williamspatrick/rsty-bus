@@ -22,6 +22,13 @@ pub trait CalculatorProxy {
     fn set_precision(&self, value: u32) -> ::zbus::Result<()>;
 
 
+    #[zbus(name = "MACAddress", property)]
+    fn mac_address(&self) -> ::zbus::Result<::std::string::String>;
+
+    #[zbus(name = "MACAddress", property)]
+    fn set_mac_address(&self, value: ::std::string::String) -> ::zbus::Result<()>;
+
+
 
     #[zbus(name = "Computed", signal)]
     fn computed(&self, quotient: f64) -> ::zbus::Result<()>;
@@ -49,9 +56,19 @@ impl CalculatorServer {
         Err(::zbus::fdo::Error::UnknownProperty("Precision".into()))
     }
 
+    #[zbus(name = "MACAddress", property)]
+    async fn mac_address(&self) -> ::zbus::fdo::Result<::std::string::String> {
+        Err(::zbus::fdo::Error::UnknownProperty("MACAddress".into()))
+    }
+
 
     #[zbus(name = "Precision", property)]
     async fn set_precision(&self, _value: u32) -> ::zbus::fdo::Result<()> {
+        Err(::zbus::fdo::Error::PropertyReadOnly("ReadOnly".into()))
+    }
+
+    #[zbus(name = "MACAddress", property)]
+    async fn set_mac_address(&self, _value: ::std::string::String) -> ::zbus::fdo::Result<()> {
         Err(::zbus::fdo::Error::PropertyReadOnly("ReadOnly".into()))
     }
 

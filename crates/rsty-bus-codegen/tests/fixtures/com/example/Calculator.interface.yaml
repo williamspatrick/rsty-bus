@@ -31,6 +31,11 @@ properties:
       default: 2
       description: >
           Digits kept after the decimal point.
+    - name: MACAddress
+      type: string
+      description: >
+          Exercises explicit D-Bus names: the macro default would mangle
+          this to MacAddress.
 
 signals:
     - name: Computed
