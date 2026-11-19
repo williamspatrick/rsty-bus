@@ -107,9 +107,10 @@ except where D-Bus itself is untyped. Prefer generated enums/structs over
 - [x] Special defaults as `pub const DEFAULT_*` (`bool`/ints/`u64::MAX`-style
       `maxint`, `f64::NAN`/`INFINITY`/`EPSILON`, `&str` strings, local-enum
       values). Complex defaults (containers, paths) have no const form.
-- [ ] `PropertiesVariant`-equivalent: per-interface property map type
-      (currently each property is a separate `#[zbus(property)]` method;
-      no combined variant alias yet).
+- [x] Per-interface `<Iface>Properties` struct + `TryFrom<HashMap<String,
+      OwnedValue>>` (missing keys fall back to YAML defaults, wrong types
+      error, unknown keys ignored) + `<Iface>ProxyExt::properties()` one-shot
+      `GetAll`; `rsty_bus::unpack_interface` for `GetManagedObjects` fan-out.
 
 ## 4. Codegen templates (port of async `templates/*.mako` only)
 
@@ -155,7 +156,10 @@ Deliverable: a generated crate equivalent to `phosphor-dbus-interfaces`
       generated proxy drives methods, property get/set, and a signal against
       a live server on a separate thread over bus-less p2p; generated server
       defaults verified to return errors; acronym D-Bus names verified in
-      introspection XML.
+      introspection XML; one-shot `properties()` fetch asserted.
+- [x] Live `properties()` round-trip (`tests/properties.rs`,
+      `com.example.AllTypes` fixture): hand-written valued server, generated
+      ext trait, all 19 properties asserted in one call.
 - [x] Protocol matrix (`tests/types.rs`, `com.example.AllTypes` fixture):
       golden output pins; every YAML scalar/container type round-trips over
       real D-Bus encoding with signatures asserted; invalid enums rejected;

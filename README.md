@@ -54,3 +54,18 @@ cargo test -p rsty-bus-codegen --test e2e  # Calculator client/server on
     # separate threads over a bus-less p2p Unix socket pair, plus a golden
     # test pinning generator output for the fixture interface
 ```
+
+## Batched properties
+
+Each interface also generates a `<Iface>Properties` struct plus
+`TryFrom<HashMap<String, OwnedValue>>` (missing keys fall back to YAML
+defaults, wrong types error), and a `<Iface>ProxyExt::properties()` method
+that fetches everything in one `GetAll` round trip instead of N per-property
+calls. For `GetManagedObjects` fan-out, `rsty_bus::unpack_interface` maps one
+interface's entry into the same struct:
+
+```rust
+let managed = object_manager_proxy.get_managed_objects().await?;
+let props: ValueProperties =
+    rsty_bus::unpack_interface(&managed, "/xyz/openbmc_project/sensors/temperature/outlet", "xyz.openbmc_project.Sensor.Value")?;
+```
