@@ -4,40 +4,86 @@ use crate::rust_type::{
     variant_name_for_return, variant_name_for_signal_prop,
 };
 use crate::yaml::Interface;
+use askama::Template;
+
+#[derive(Template)]
+#[template(path = "server.txt")]
+struct ServerTemplate {
+    dotted: String,
+    struct_name: String,
+    methods: Vec<ServerMethod>,
+    getters: Vec<ServerProp>,
+    setters: Vec<ServerProp>,
+    signals: Vec<ServerSignal>,
+}
+
+struct ServerMethod {
+    name: String,
+    params: Vec<ServerParam>,
+    ret: String,
+    out_args_attr: String,
+}
+
+struct ServerParam {
+    name: String,
+    ty: String,
+}
+
+struct ServerProp {
+    name: String,
+    ty: String,
+    emits: String,
+    dbus_name: String,
+}
+
+struct ServerSignal {
+    name: String,
+    params: Vec<ServerParam>,
+}
 
 /// Render the async `#[interface]` server impl for one interface.
 pub fn render_server(dotted: &str, iface: &Interface, struct_name: &str) -> String {
-    let mut out = String::new();
-    out.push_str(&format!("// Async server for `{dotted}`.\n"));
-    out.push_str(&format!("#[::zbus::interface(name = \"{dotted}\")]\n"));
-    out.push_str(&format!("impl {struct_name} {{\n"));
-    for m in &iface.methods {
-        out.push_str(&render_method(dotted, m));
-    }
+    let mut getters = Vec::new();
+    let mut setters = Vec::new();
     for p in &iface.properties {
-        out.push_str(&render_get(dotted, p));
+        getters.push(server_prop(dotted, p));
         if !p.flags.iter().any(|f| f == "readonly" || f == "const") {
-            out.push_str(&render_set(dotted, p));
+            setters.push(server_prop(dotted, p));
         }
     }
-    for s in &iface.signals {
-        out.push_str(&render_signal(dotted, s));
+    ServerTemplate {
+        dotted: dotted.to_string(),
+        struct_name: struct_name.to_string(),
+        methods: iface
+            .methods
+            .iter()
+            .map(|m| server_method(dotted, m))
+            .collect(),
+        getters,
+        setters,
+        signals: iface
+            .signals
+            .iter()
+            .map(|s| server_signal(dotted, s))
+            .collect(),
     }
-    out.push_str("}\n");
-    let _ = Names::parse(dotted);
-    out
+    .render()
+    .expect("server template renders")
 }
 
-fn render_method(dotted: &str, m: &crate::yaml::Method) -> String {
-    let fname = Names::parse("x.Y").rust_method(&m.name);
-    let mut params = Vec::new();
-    for p in &m.parameters {
-        let hint = variant_name_for_param(&m.name, &p.name);
-        let t = rust_param_type(&p.type_name, dotted, Some(&hint))
-            .unwrap_or("::zbus::zvariant::OwnedValue".into());
-        let n = crate::naming::fix_keyword(&heck::AsSnakeCase(p.name.as_str()).to_string());
-        params.push(format!("_{n}: {t}"));
-    }
+fn server_method(dotted: &str, m: &crate::yaml::Method) -> ServerMethod {
+    let params = m
+        .parameters
+        .iter()
+        .map(|p| {
+            let hint = variant_name_for_param(&m.name, &p.name);
+            ServerParam {
+                name: crate::naming::fix_keyword(&heck::AsSnakeCase(p.name.as_str()).to_string()),
+                ty: rust_param_type(&p.type_name, dotted, Some(&hint))
+                    .unwrap_or("::zbus::zvariant::OwnedValue".into()),
+            }
+        })
+        .collect();
     let ret = match m.returns.len() {
         0 => "()".to_string(),
         1 => {
@@ -59,7 +105,7 @@ fn render_method(dotted: &str, m: &crate::yaml::Method) -> String {
             format!("({})", parts.join(", "))
         }
     };
-    let out_args = if m.returns.len() > 1 {
+    let out_args_attr = if m.returns.len() > 1 {
         let names: Vec<_> = m
             .returns
             .iter()
@@ -75,59 +121,43 @@ fn render_method(dotted: &str, m: &crate::yaml::Method) -> String {
     } else {
         String::new()
     };
-    format!(
-        "    {out_args}async fn {fname}(&self{}) -> ::zbus::fdo::Result<{ret}> {{\n        Err(::zbus::fdo::Error::NotSupported(\"not implemented\".into()))\n    }}\n",
-        if params.is_empty() {
-            String::new()
-        } else {
-            format!(", {}", params.join(", "))
-        }
-    )
+    ServerMethod {
+        name: Names::parse("x.Y").rust_method(&m.name),
+        params,
+        ret,
+        out_args_attr,
+    }
 }
 
-fn render_get(dotted: &str, p: &crate::yaml::PropField) -> String {
-    let fname = Names::parse("x.Y").rust_method(&p.name);
+fn server_prop(dotted: &str, p: &crate::yaml::PropField) -> ServerProp {
     let hint = variant_name_for_property(&p.name);
-    let t = rust_type(&p.type_name, dotted, Some(&hint), false)
-        .unwrap_or("::zbus::zvariant::OwnedValue".into());
-    let emits = emits_attr(p);
-    format!(
-        "    #[zbus(property{emits})]\n    async fn {fname}(&self) -> ::zbus::fdo::Result<{t}> {{\n        Err(::zbus::fdo::Error::UnknownProperty(\"{}\".into()))\n    }}\n",
-        p.name
-    )
+    ServerProp {
+        name: Names::parse("x.Y").rust_method(&p.name),
+        ty: rust_type(&p.type_name, dotted, Some(&hint), false)
+            .unwrap_or("::zbus::zvariant::OwnedValue".into()),
+        emits: emits_attr(p),
+        dbus_name: p.name.clone(),
+    }
 }
 
-fn render_set(dotted: &str, p: &crate::yaml::PropField) -> String {
-    let fname = Names::parse("x.Y").rust_method(&p.name);
-    let hint = variant_name_for_property(&p.name);
-    let t = rust_type(&p.type_name, dotted, Some(&hint), false)
-        .unwrap_or("::zbus::zvariant::OwnedValue".into());
-    format!(
-        "    #[zbus(property)]\n    async fn set_{fname}(&self, _value: {t}) -> ::zbus::fdo::Result<()> {{\n        Err(::zbus::fdo::Error::PropertyReadOnly(\"ReadOnly\".into()))\n    }}\n"
-    )
-}
-
-fn render_signal(dotted: &str, s: &crate::yaml::Signal) -> String {
-    let fname = Names::parse("x.Y").rust_method(&s.name);
-    let params: Vec<String> = s
-        .properties
-        .iter()
-        .map(|p| {
-            let n = crate::naming::fix_keyword(&heck::AsSnakeCase(p.name.as_str()).to_string());
-            let hint = variant_name_for_signal_prop(&s.name, &p.name);
-            let t = rust_param_type(&p.type_name, dotted, Some(&hint))
-                .unwrap_or("::zbus::zvariant::OwnedValue".into());
-            format!("{n}: {t}")
-        })
-        .collect();
-    format!(
-        "    #[zbus(signal)]\n    async fn {fname}(emitter: &::zbus::object_server::SignalEmitter<'_>{}) -> ::zbus::Result<()>;\n",
-        if params.is_empty() {
-            String::new()
-        } else {
-            format!(", {}", params.join(", "))
-        }
-    )
+fn server_signal(dotted: &str, s: &crate::yaml::Signal) -> ServerSignal {
+    ServerSignal {
+        name: Names::parse("x.Y").rust_method(&s.name),
+        params: s
+            .properties
+            .iter()
+            .map(|p| {
+                let hint = variant_name_for_signal_prop(&s.name, &p.name);
+                ServerParam {
+                    name: crate::naming::fix_keyword(
+                        &heck::AsSnakeCase(p.name.as_str()).to_string(),
+                    ),
+                    ty: rust_param_type(&p.type_name, dotted, Some(&hint))
+                        .unwrap_or("::zbus::zvariant::OwnedValue".into()),
+                }
+            })
+            .collect(),
+    }
 }
 
 fn emits_attr(p: &crate::yaml::PropField) -> String {
