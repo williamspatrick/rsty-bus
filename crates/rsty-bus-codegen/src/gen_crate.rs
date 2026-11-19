@@ -46,7 +46,7 @@ fn to_dotted(root: &Path, file: &Path) -> Option<String> {
     let s = rel.to_str()?;
     for suffix in [".interface.yaml", ".errors.yaml", ".events.yaml"] {
         if let Some(stripped) = s.strip_suffix(suffix) {
-            return Some(stripped.replace('/', ".").replace('\\', "."));
+            return Some(stripped.replace(['/', '\\'], "."));
         }
     }
     None
