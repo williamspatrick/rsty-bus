@@ -62,25 +62,29 @@ fn render_properties(dotted: &str, iface: &Interface) -> Result<String> {
     for p in &iface.properties {
         let hint = crate::rust_type::variant_name_for_property(&p.name);
         let t = crate::dbus_type::parse(&p.type_name)?;
-        // ObjectPath/Signature defaults are emitted as &str consts, which do
-        // not match the owned field type; those fall through to the error.
-        let usable_default = render_default_const(dotted, iface, p).is_some()
-            && !matches!(
-                t,
-                crate::dbus_type::DbusType::ObjectPath | crate::dbus_type::DbusType::Signature
-            );
         let ty = rust_type(&p.type_name, dotted, Some(&hint), false)?;
         // The `None` arm sits in value position: defaults must already have
         // the field type, otherwise diverge with an early return.
-        let missing = if usable_default {
-            let name = default_const_name(&p.name);
-            if ty == "::std::string::String" {
-                format!("{name}.to_owned()")
-            } else {
-                name
+        let missing = match render_default_const(dotted, iface, p) {
+            Some(_) if path_like(&t) => {
+                let name = default_const_name(&p.name);
+                format!(
+                    "match {ty}::try_from({name}) {{ Ok(v) => v, Err(_) => return ::std::result::Result::Err(::zbus::zvariant::Error::Message(::std::string::String::from(\"property '{}': invalid default\"))) }}",
+                    p.name
+                )
             }
-        } else {
-            "return ::std::result::Result::Err(::zbus::zvariant::Error::IncorrectType)".to_string()
+            Some(_) => {
+                let name = default_const_name(&p.name);
+                if ty == "::std::string::String" {
+                    format!("{name}.to_owned()")
+                } else {
+                    name
+                }
+            }
+            None => format!(
+                "return ::std::result::Result::Err(::zbus::zvariant::Error::Message(::std::string::String::from(\"property '{}': missing\")))",
+                p.name
+            ),
         };
         fields.push(PropertiesField {
             rust_name: crate::naming::fix_keyword(&heck::AsSnakeCase(p.name.as_str()).to_string()),
@@ -95,6 +99,14 @@ fn render_properties(dotted: &str, iface: &Interface) -> Result<String> {
     }
     .render()
     .map_err(|e| anyhow::anyhow!("{e}"))
+}
+
+/// Object paths and signatures have owned Rust types but `&str` defaults.
+fn path_like(t: &crate::dbus_type::DbusType) -> bool {
+    matches!(
+        t,
+        crate::dbus_type::DbusType::ObjectPath | crate::dbus_type::DbusType::Signature
+    )
 }
 
 /// `pub const DEFAULT_<PROP>` for scalar/enum-typed property defaults.
@@ -418,9 +430,10 @@ mod tests {
         let code = render_common("x.Y.Z", &iface).unwrap();
         // The &str const is still emitted for documentation...
         assert!(code.contains("pub const DEFAULT_ROOT: &str"));
-        // ...but the unpack fallback must be the error, not the &str.
+        // ...but the unpack fallback parses it into the owned type,
+        // erroring only if the default itself is invalid.
+        assert!(code.contains("OwnedObjectPath::try_from(DEFAULT_ROOT)"));
         assert!(!code.contains("None => DEFAULT_ROOT,"));
-        assert!(code.contains("None => return ::std::result::Result::Err("));
     }
 
     #[test]
