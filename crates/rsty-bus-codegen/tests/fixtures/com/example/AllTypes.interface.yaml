@@ -22,6 +22,11 @@ methods:
           No-reply method.
       flags:
           - no_reply
+    - name: Reset
+      description: >
+          Deprecated method.
+      flags:
+          - deprecated
 
 properties:
     - name: Flag

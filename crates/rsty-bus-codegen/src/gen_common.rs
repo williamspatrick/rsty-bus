@@ -11,6 +11,7 @@ use heck::ToUpperCamelCase;
 
 /// Render the shared `common` module for one interface.
 pub fn render_common(dotted: &str, iface: &Interface) -> Result<String> {
+    crate::flags::check(dotted, iface)?;
     let names = Names::parse(dotted);
     let mut out = format!(
         "//! Common types for `{dotted}`.\npub const INTERFACE_NAME: &str = \"{dotted}\";\n\n"
@@ -60,20 +61,26 @@ fn render_properties(dotted: &str, iface: &Interface) -> Result<String> {
     let mut fields = Vec::new();
     for p in &iface.properties {
         let hint = crate::rust_type::variant_name_for_property(&p.name);
+        let t = crate::dbus_type::parse(&p.type_name)?;
+        // ObjectPath/Signature defaults are emitted as &str consts, which do
+        // not match the owned field type; those fall through to the error.
+        let usable_default = render_default_const(dotted, iface, p).is_some()
+            && !matches!(
+                t,
+                crate::dbus_type::DbusType::ObjectPath | crate::dbus_type::DbusType::Signature
+            );
         let ty = rust_type(&p.type_name, dotted, Some(&hint), false)?;
         // The `None` arm sits in value position: defaults must already have
         // the field type, otherwise diverge with an early return.
-        let missing = match render_default_const(dotted, iface, p) {
-            Some(_) => {
-                let name = default_const_name(&p.name);
-                if ty == "::std::string::String" {
-                    format!("{name}.to_owned()")
-                } else {
-                    name
-                }
+        let missing = if usable_default {
+            let name = default_const_name(&p.name);
+            if ty == "::std::string::String" {
+                format!("{name}.to_owned()")
+            } else {
+                name
             }
-            None => "return ::std::result::Result::Err(::zbus::zvariant::Error::IncorrectType)"
-                .to_string(),
+        } else {
+            "return ::std::result::Result::Err(::zbus::zvariant::Error::IncorrectType)".to_string()
         };
         fields.push(PropertiesField {
             rust_name: crate::naming::fix_keyword(&heck::AsSnakeCase(p.name.as_str()).to_string()),
@@ -397,6 +404,24 @@ fn render_enum(iface: &str, enum_name: &str, values: &[&str]) -> Result<String> 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn object_path_default_not_used_as_field_value() {
+        use serde_yaml::Value as Y;
+        let mut iface = Interface::default();
+        iface.properties.push(crate::yaml::PropField {
+            name: "Root".into(),
+            type_name: "object_path".into(),
+            default: Some(Y::String("/x/y".into())),
+            ..Default::default()
+        });
+        let code = render_common("x.Y.Z", &iface).unwrap();
+        // The &str const is still emitted for documentation...
+        assert!(code.contains("pub const DEFAULT_ROOT: &str"));
+        // ...but the unpack fallback must be the error, not the &str.
+        assert!(!code.contains("None => DEFAULT_ROOT,"));
+        assert!(code.contains("None => return ::std::result::Result::Err("));
+    }
 
     #[test]
     fn renders_unit_enum() {

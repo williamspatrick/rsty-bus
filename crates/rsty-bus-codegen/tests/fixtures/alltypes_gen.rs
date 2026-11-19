@@ -587,6 +587,9 @@ pub trait AllTypesProxy {
     #[zbus(name = "Ping", no_reply)]
     fn ping(&self) -> ::zbus::Result<()>;
 
+    #[zbus(name = "Reset")]
+    fn reset(&self) -> ::zbus::Result<()>;
+
 
     #[zbus(name = "Flag", property)]
     fn flag(&self) -> ::zbus::Result<bool>;
@@ -767,6 +770,11 @@ impl AllTypesServer {
 
     #[zbus(name = "Ping")]
     async fn ping(&self) -> ::zbus::fdo::Result<()> {
+        Err(::zbus::fdo::Error::NotSupported("not implemented".into()))
+    }
+
+    #[zbus(name = "Reset")]
+    async fn reset(&self) -> ::zbus::fdo::Result<()> {
         Err(::zbus::fdo::Error::NotSupported("not implemented".into()))
     }
 

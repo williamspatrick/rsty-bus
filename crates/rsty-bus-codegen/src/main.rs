@@ -63,25 +63,27 @@ fn main() -> Result<()> {
 
 fn run_single(rootdir: PathBuf, kind: Kind, process: Process, item: &str) -> Result<String> {
     match (kind, process) {
-        (Kind::Interface, Process::Common) => {
+        (Kind::Interface, _) => {
             let (_, iface) = rsty_bus_codegen::yaml::load_interface(&rootdir, item)?;
-            Ok(rsty_bus_codegen::gen_common::render_common(item, &iface)?)
-        }
-        (Kind::Interface, Process::Proxy) => {
-            let (_, iface) = rsty_bus_codegen::yaml::load_interface(&rootdir, item)?;
-            Ok(rsty_bus_codegen::gen_proxy::render_proxy(item, &iface)?)
-        }
-        (Kind::Interface, Process::Aserver) => {
-            let (_, iface) = rsty_bus_codegen::yaml::load_interface(&rootdir, item)?;
-            let struct_name = format!(
-                "{}Server",
-                heck::AsUpperCamelCase(item.rsplit('.').next().unwrap_or("Iface"))
-            );
-            Ok(rsty_bus_codegen::gen_server::render_server(
-                item,
-                &iface,
-                &struct_name,
-            )?)
+            for w in rsty_bus_codegen::flags::ignored(item, &iface) {
+                eprintln!("rsty-bus: warning: {w}");
+            }
+            match process {
+                Process::Common => Ok(rsty_bus_codegen::gen_common::render_common(item, &iface)?),
+                Process::Proxy => Ok(rsty_bus_codegen::gen_proxy::render_proxy(item, &iface)?),
+                Process::Aserver => {
+                    let struct_name = format!(
+                        "{}Server",
+                        heck::AsUpperCamelCase(item.rsplit('.').next().unwrap_or("Iface"))
+                    );
+                    Ok(rsty_bus_codegen::gen_server::render_server(
+                        item,
+                        &iface,
+                        &struct_name,
+                    )?)
+                }
+                Process::Error => bail!("no error output for interfaces"),
+            }
         }
         (Kind::Error, Process::Error) => {
             let errors = rsty_bus_codegen::yaml::load_errors(&rootdir, item)?;
