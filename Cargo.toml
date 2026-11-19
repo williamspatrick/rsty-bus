@@ -1,0 +1,3 @@
+[workspace]
+members = ["crates/rsty-bus", "crates/rsty-bus-codegen"]
+resolver = "2"
