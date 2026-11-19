@@ -409,6 +409,8 @@ pub trait CalculatorProxy {
     fn computed(&self, quotient: f64) -> ::zbus::Result<()>;
 
 }
+/// Static dispatch only, so `async fn` in this generated trait is fine.
+#[allow(async_fn_in_trait)]
 pub trait CalculatorProxyExt {
     /// Fetch all properties in a single round trip.
     async fn properties(&self) -> ::zbus::Result<CalculatorProperties>;

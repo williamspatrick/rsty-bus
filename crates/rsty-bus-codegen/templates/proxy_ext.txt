@@ -1,3 +1,5 @@
+/// Static dispatch only, so `async fn` in this generated trait is fine.
+#[allow(async_fn_in_trait)]
 pub trait {{ trait_name }} {
     /// Fetch all properties in a single round trip.
     async fn properties(&self) -> ::zbus::Result<{{ props_struct }}>;

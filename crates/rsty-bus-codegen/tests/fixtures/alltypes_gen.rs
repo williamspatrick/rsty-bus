@@ -734,6 +734,8 @@ pub trait AllTypesProxy {
     fn changed(&self, new_value: u32, label: ::std::string::String) -> ::zbus::Result<()>;
 
 }
+/// Static dispatch only, so `async fn` in this generated trait is fine.
+#[allow(async_fn_in_trait)]
 pub trait AllTypesProxyExt {
     /// Fetch all properties in a single round trip.
     async fn properties(&self) -> ::zbus::Result<AllTypesProperties>;
