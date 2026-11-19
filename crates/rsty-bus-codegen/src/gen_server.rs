@@ -76,7 +76,7 @@ fn render_method(dotted: &str, m: &crate::yaml::Method) -> String {
         String::new()
     };
     format!(
-        "    {out_args}async fn {fname}(&self{}) -> ::zbus::fdo::Result<{ret}> {{\n        Err(::zbus::fdo::Error::NotImplemented(\"not implemented\".into()))\n    }}\n",
+        "    {out_args}async fn {fname}(&self{}) -> ::zbus::fdo::Result<{ret}> {{\n        Err(::zbus::fdo::Error::NotSupported(\"not implemented\".into()))\n    }}\n",
         if params.is_empty() {
             String::new()
         } else {
