@@ -1,7 +1,6 @@
 use crate::naming::Names;
 use crate::rust_type::rust_type;
 use crate::yaml::Interface;
-use heck::ToUpperCamelCase;
 
 /// Render the async `#[interface]` server impl for one interface.
 pub fn render_server(dotted: &str, iface: &Interface, struct_name: &str) -> String {
@@ -148,7 +147,6 @@ mod tests {
     #[test]
     fn struct_name_upper() {
         let names = Names::parse("xyz.openbmc_project.Sensor.Value");
-        let s = format!("{}Server", names.classname.to_upper_camel_case());
-        assert_eq!(s, "ValueServer");
+        assert_eq!(names.classname, "Value");
     }
 }
