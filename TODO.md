@@ -37,7 +37,7 @@ Reference docs: `../sdbusplus/docs/yaml/interface.md`,
 - [x] Deliverable is a generated crate equivalent to
       `phosphor-dbus-interfaces` (all interfaces as Rust modules).
 - [x] Codegen: library crate parses YAML with `serde_yaml`, renders with
-      plain string builders (no template engine).
+      Askama templates (`crates/rsty-bus-codegen/templates/`).
 - [x] CLI: `rsty-bus single --rootdir DIR {interface,error,event} {common,proxy,aserver,error} ITEM`
       and `rsty-bus crate --rootdir DIR --outdir DIR --name NAME`.
 - [x] `unprivileged` / `no_reply` / `hidden`: warn-and-ignore (normal async
