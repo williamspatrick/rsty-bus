@@ -446,6 +446,7 @@ impl CalculatorServer {
     }
 
 
+
     #[zbus(name = "Precision", property)]
     async fn precision(&self) -> ::zbus::fdo::Result<u32> {
         Err(::zbus::fdo::Error::UnknownProperty("Precision".into()))

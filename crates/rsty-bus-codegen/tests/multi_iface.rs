@@ -113,6 +113,15 @@ fn multiple_interfaces_one_path() {
                     .unwrap_err();
                 assert!(err.to_string().contains("NotSupported"));
 
+                // Wide method: 17 args bypass tuple packing on the wire.
+                // The default body rejects *after* decoding, proving the
+                // Structure round-tripped intact.
+                let err = types
+                    .wide_sum(0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16)
+                    .await
+                    .unwrap_err();
+                assert!(err.to_string().contains("NotSupported"));
+
                 shutdown_tx.send(()).unwrap();
             })
     });

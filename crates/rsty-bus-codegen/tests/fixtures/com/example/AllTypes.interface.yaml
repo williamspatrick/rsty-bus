@@ -27,6 +27,31 @@ methods:
           Deprecated method.
       flags:
           - deprecated
+    - name: WideSum
+      description: >
+          More parameters than fit in a D-Bus tuple; exercises the
+          StructureBuilder call path.
+      parameters:
+          - {name: V00, type: uint32}
+          - {name: V01, type: uint32}
+          - {name: V02, type: uint32}
+          - {name: V03, type: uint32}
+          - {name: V04, type: uint32}
+          - {name: V05, type: uint32}
+          - {name: V06, type: uint32}
+          - {name: V07, type: uint32}
+          - {name: V08, type: uint32}
+          - {name: V09, type: uint32}
+          - {name: V10, type: uint32}
+          - {name: V11, type: uint32}
+          - {name: V12, type: uint32}
+          - {name: V13, type: uint32}
+          - {name: V14, type: uint32}
+          - {name: V15, type: uint32}
+          - {name: V16, type: uint32}
+      returns:
+          - name: Total
+            type: uint64
 
 properties:
     - name: Flag

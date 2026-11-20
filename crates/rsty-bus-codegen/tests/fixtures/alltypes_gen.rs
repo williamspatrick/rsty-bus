@@ -398,6 +398,45 @@ impl<'a> ::std::convert::TryFrom<::zbus::zvariant::Value<'a>> for PickVariant {
 
     }
 }
+/// Named argument struct for a wide method: too many parameters for a tuple.
+#[derive(Debug, Clone, PartialEq, ::serde::Serialize, ::serde::Deserialize, ::zbus::zvariant::Type)]
+pub struct WideSumArgs {
+
+    pub v00: u32,
+
+    pub v01: u32,
+
+    pub v02: u32,
+
+    pub v03: u32,
+
+    pub v04: u32,
+
+    pub v05: u32,
+
+    pub v06: u32,
+
+    pub v07: u32,
+
+    pub v08: u32,
+
+    pub v09: u32,
+
+    pub v10: u32,
+
+    pub v11: u32,
+
+    pub v12: u32,
+
+    pub v13: u32,
+
+    pub v14: u32,
+
+    pub v15: u32,
+
+    pub v16: u32,
+
+}
 pub const DEFAULT_FLAG: bool = true;
 
 pub const DEFAULT_COUNTER: u32 = 42;
@@ -745,6 +784,55 @@ pub trait AllTypesProxy {
     fn changed(&self, new_value: u32, label: ::std::string::String) -> ::zbus::Result<()>;
 
 }
+// Wide methods bypass the `#[proxy]` macro, which packs call arguments
+// into a tuple (limited to 16-element tuples), and pass a
+// named argument struct instead.
+impl AllTypesProxyProxy<'_> {
+
+    /// Wide methods bypass the tuple limit by passing a named argument struct.
+    #[allow(clippy::too_many_arguments)]
+    pub async fn wide_sum(&self, v00: u32, v01: u32, v02: u32, v03: u32, v04: u32, v05: u32, v06: u32, v07: u32, v08: u32, v09: u32, v10: u32, v11: u32, v12: u32, v13: u32, v14: u32, v15: u32, v16: u32) -> ::zbus::Result<u64> {
+        let args = WideSumArgs {
+
+            v00,
+
+            v01,
+
+            v02,
+
+            v03,
+
+            v04,
+
+            v05,
+
+            v06,
+
+            v07,
+
+            v08,
+
+            v09,
+
+            v10,
+
+            v11,
+
+            v12,
+
+            v13,
+
+            v14,
+
+            v15,
+
+            v16,
+
+        };
+        self.inner().call("WideSum", &args).await
+    }
+
+}
 /// Static dispatch only, so `async fn` in this generated trait is fine.
 #[allow(async_fn_in_trait)]
 pub trait AllTypesProxyExt {
@@ -783,6 +871,12 @@ impl AllTypesServer {
 
     #[zbus(name = "Reset")]
     async fn reset(&self) -> ::zbus::fdo::Result<()> {
+        Err(::zbus::fdo::Error::NotSupported("not implemented".into()))
+    }
+
+
+    #[zbus(name = "WideSum")]
+    async fn wide_sum(&self, _args: WideSumArgs) -> ::zbus::fdo::Result<u64> {
         Err(::zbus::fdo::Error::NotSupported("not implemented".into()))
     }
 

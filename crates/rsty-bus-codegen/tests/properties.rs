@@ -32,6 +32,18 @@ impl LiveAllTypes {
         Ok(())
     }
 
+    #[zbus(name = "WideSum")]
+    async fn wide_sum(&self, args: alltypes::WideSumArgs) -> zbus::fdo::Result<u64> {
+        Ok([
+            args.v00, args.v01, args.v02, args.v03, args.v04, args.v05, args.v06, args.v07,
+            args.v08, args.v09, args.v10, args.v11, args.v12, args.v13, args.v14, args.v15,
+            args.v16,
+        ]
+        .iter()
+        .map(|&v| v as u64)
+        .sum())
+    }
+
     #[zbus(property)]
     async fn flag(&self) -> zbus::fdo::Result<bool> {
         Ok(true)
@@ -219,6 +231,13 @@ fn properties_single_round_trip() {
                     .await
                     .expect("ping was not dispatched")
                     .unwrap();
+
+                // Wide method: 17 params bypass tuple packing.
+                let total = proxy
+                    .wide_sum(0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16)
+                    .await
+                    .unwrap();
+                assert_eq!(total, (0u32..17).map(u64::from).sum::<u64>());
 
                 shutdown_tx.send(()).unwrap();
             })
