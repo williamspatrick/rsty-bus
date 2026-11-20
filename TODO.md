@@ -54,8 +54,10 @@ Reference docs: `../sdbusplus/docs/yaml/interface.md`,
 - [x] Output layout: one `.rs` per YAML (`sensor/value.rs`,
       `common_errors.rs`, `common_events.rs`), `mod.rs` tree mirroring the
       YAML tree; `PATH_*`/`SERVICE_*` consts from `paths`/`service_names`
-      (validated like sdbusplus); `associations` ignored (as in sdbusplus
-      codegen).
+      (validated like sdbusplus). Interfaces shadowing a namespace
+      (`A.Bar` + `A.Bar.Baz`) merge the leaf into the directory's `mod.rs`
+      instead of being silently dropped; duplicate file mappings are a hard
+      error. `associations` ignored (as in sdbusplus codegen).
 - [x] `unixfd`: params/signal args borrow as `Fd<'_>`; properties/returns use
       `OwnedFd`; `unixfd` inside `variant[...]` stays open (`OwnedValue`)
       since `OwnedFd` is neither `Clone` nor convertible.
@@ -98,7 +100,9 @@ except where D-Bus itself is untyped. Prefer generated enums/structs over
       `object_path->OwnedObjectPath`, `signature->OwnedSignature`,
       `unixfd->OwnedFd` (returns/props), `unixfd->Fd<'_>` (params/signal args).
 - [x] Containers: `array->Vec`, `set->Vec`, `dict->HashMap`, `struct->tuple`
-      (wire: D-Bus array/dict/struct).
+      (wire: D-Bus array/dict/struct). Tuples are capped at 16 elements
+      (serde/zvariant limit); wider methods use a generated `*Args` struct
+      with a derived `Type` impl instead of tuple packing.
 - [x] Top-level `variant[...]` -> closed generated enum with `Type`
       (`Variant` signature), `Serialize`/`Deserialize`, `From<Value>` /
       `From<OwnedValue>`, `TryFrom<OwnedValue>` and `TryFrom<Value>`
