@@ -7,6 +7,12 @@ impl {{ struct_name }} {
         Err(::zbus::fdo::Error::NotSupported("not implemented".into()))
     }
 {% endfor %}
+{% for m in wide_methods %}
+    #[zbus(name = "{{ m.dbus_name }}")]
+    async fn {{ m.name }}(&self, _args: {{ m.struct_name }}) -> ::zbus::fdo::Result<{{ m.ret }}> {
+        Err(::zbus::fdo::Error::NotSupported("not implemented".into()))
+    }
+{% endfor %}
 {% for p in getters %}
     #[zbus(name = "{{ p.dbus_name }}", property{{ p.emits }})]
     async fn {{ p.name }}(&self) -> ::zbus::fdo::Result<{{ p.ty }}> {

@@ -18,12 +18,32 @@ struct ProxyTemplate {
     signals: Vec<ProxySignal>,
 }
 
+#[derive(Template)]
+#[template(path = "proxy_wide.txt")]
+struct ProxyWideTemplate {
+    proxy_struct: String,
+    max_arity: usize,
+    methods: Vec<WideMethod>,
+}
+
 struct ProxyMethod {
     name: String,
     dbus_name: String,
     params: Vec<ProxyParam>,
     ret: String,
     no_reply: bool,
+}
+
+/// A method with more parameters than fit in a tuple. The `#[proxy]` macro
+/// packs call arguments into a tuple, which tops out at
+/// [`crate::rust_type::MAX_TUPLE_ARITY`] elements, so these are implemented
+/// by hand with a `StructureBuilder` instead.
+struct WideMethod {
+    name: String,
+    dbus_name: String,
+    params: Vec<ProxyParam>,
+    ret: String,
+    struct_name: String,
 }
 
 struct ProxyParam {
@@ -49,14 +69,20 @@ struct ProxySignal {
 pub fn render_proxy(dotted: &str, iface: &Interface) -> Result<String> {
     crate::flags::check(dotted, iface)?;
     let names = Names::parse(dotted);
+    let trait_name = format!("{}Proxy", names.classname.to_upper_camel_case());
+    let mut normal = Vec::new();
+    let mut wide = Vec::new();
+    for m in &iface.methods {
+        if m.parameters.len() > crate::rust_type::MAX_TUPLE_ARITY {
+            wide.push(wide_method(dotted, m)?);
+        } else {
+            normal.push(proxy_method(dotted, m)?);
+        }
+    }
     let mut out = ProxyTemplate {
         dotted: dotted.to_string(),
-        trait_name: format!("{}Proxy", names.classname.to_upper_camel_case()),
-        methods: iface
-            .methods
-            .iter()
-            .map(|m| proxy_method(dotted, m))
-            .collect::<Result<_>>()?,
+        trait_name: trait_name.clone(),
+        methods: normal,
         props: iface
             .properties
             .iter()
@@ -70,10 +96,63 @@ pub fn render_proxy(dotted: &str, iface: &Interface) -> Result<String> {
     }
     .render()
     .map_err(|e| anyhow::anyhow!("{e}"))?;
+    if !wide.is_empty() {
+        out.push_str(
+            &ProxyWideTemplate {
+                proxy_struct: format!("{trait_name}Proxy"),
+                max_arity: crate::rust_type::MAX_TUPLE_ARITY,
+                methods: wide,
+            }
+            .render()
+            .map_err(|e| anyhow::anyhow!("{e}"))?,
+        );
+    }
     if !iface.properties.is_empty() {
         out.push_str(&render_proxy_ext(dotted)?);
     }
     Ok(out)
+}
+
+fn wide_method(dotted: &str, m: &crate::yaml::Method) -> Result<WideMethod> {
+    if m.returns.len() > 1 {
+        anyhow::bail!(
+            "{dotted}: method `{}` has {} parameters and {} return values; wide methods support at most one",
+            m.name,
+            m.parameters.len(),
+            m.returns.len()
+        );
+    }
+    if m.flags.iter().any(|f| f == "no_reply") {
+        anyhow::bail!("{dotted}: wide method `{}` cannot use no_reply", m.name);
+    }
+    let params: Vec<ProxyParam> = m
+        .parameters
+        .iter()
+        .map(|p| {
+            let hint = variant_name_for_param(&m.name, &p.name);
+            Ok(ProxyParam {
+                name: crate::naming::fix_keyword(&heck::AsSnakeCase(p.name.as_str()).to_string()),
+                ty: rust_param_type(&p.type_name, dotted, Some(&hint))?,
+            })
+        })
+        .collect::<Result<_>>()?;
+    // Wide methods are limited to zero or one return value; the single value
+    // (or unit) deserializes without tuple arity limits.
+    let ret = match m.returns.len() {
+        0 => "()".to_string(),
+        1 => {
+            let hint = variant_name_for_return(&m.name, 0);
+            rust_type(&m.returns[0].type_name, dotted, Some(&hint), false)?
+        }
+        _ => unreachable!("wide methods with multiple returns are rejected above"),
+    };
+    Ok(WideMethod {
+        name: crate::naming::Names::parse("x.Y").rust_method(&m.name),
+        dbus_name: m.name.clone(),
+        params,
+        ret,
+        struct_name: crate::naming::wide_args_name(&m.name),
+    })
 }
 
 /// One-shot `properties()` fetch for a proxy.
@@ -229,5 +308,54 @@ mod tests {
         });
         let code = render_proxy("x.Y.Z", &iface).unwrap();
         assert!(code.contains("emits_changed_signal = \"const\""));
+    }
+
+    fn wide_method_fixture(params: usize, returns: usize) -> crate::yaml::Method {
+        crate::yaml::Method {
+            name: "Wide".into(),
+            parameters: (0..params)
+                .map(|i| crate::yaml::PropField {
+                    name: format!("P{i}"),
+                    type_name: "uint32".into(),
+                    ..Default::default()
+                })
+                .collect(),
+            returns: (0..returns)
+                .map(|i| crate::yaml::ReturnField {
+                    name: format!("R{i}"),
+                    type_name: "uint32".into(),
+                    ..Default::default()
+                })
+                .collect(),
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn wide_method_uses_argument_struct() {
+        let mut iface = Interface::default();
+        iface.methods.push(wide_method_fixture(17, 1));
+        let code = render_proxy("x.Y.Z", &iface).unwrap();
+        // Emitted as an inherent method passing a named argument struct.
+        assert!(code.contains("impl ZProxyProxy"));
+        assert!(code.contains("let args = WideArgs"));
+        assert!(code.contains("self.inner().call(\"Wide\", &args)"));
+    }
+
+    #[test]
+    fn wide_method_with_multiple_returns_is_rejected() {
+        let mut iface = Interface::default();
+        iface.methods.push(wide_method_fixture(17, 2));
+        let err = render_proxy("x.Y.Z", &iface).unwrap_err();
+        assert!(format!("{err:?}").contains("Wide"));
+    }
+
+    #[test]
+    fn wide_method_with_no_reply_is_rejected() {
+        let mut m = wide_method_fixture(17, 0);
+        m.flags = vec!["no_reply".into()];
+        let mut iface = Interface::default();
+        iface.methods.push(m);
+        assert!(render_proxy("x.Y.Z", &iface).is_err());
     }
 }
