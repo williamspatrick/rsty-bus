@@ -106,15 +106,20 @@ pub fn generate_crate(rootdir: &Path, outdir: &Path, crate_name: &str) -> Result
         ),
     )?;
 
-    let mut modules: BTreeMap<PathBuf, BTreeSet<String>> = BTreeMap::new();
-    let mut lib_mods: BTreeSet<String> = BTreeSet::new();
+    // Render everything first so output collisions fail before writing.
+    let mut files: BTreeMap<PathBuf, (String, String)> = BTreeMap::new();
+    let mut add_file = |rel: PathBuf, dotted: &str, content: String| -> Result<()> {
+        if let Some((other, _)) = files.insert(rel.clone(), (dotted.to_string(), content)) {
+            anyhow::bail!(
+                "interface name collision: {dotted} and {other} map to {}",
+                rel.display()
+            );
+        }
+        Ok(())
+    };
 
     for dotted in &found.interfaces {
         let rel = snake_path(dotted);
-        let full = srcdir.join(&rel);
-        if let Some(parent) = full.parent() {
-            std::fs::create_dir_all(parent)?;
-        }
         let (_, iface) = crate::yaml::load_interface(rootdir, dotted)?;
         for w in crate::flags::ignored(dotted, &iface) {
             eprintln!("rsty-bus: warning: {w}");
@@ -134,129 +139,169 @@ pub fn generate_crate(rootdir: &Path, outdir: &Path, crate_name: &str) -> Result
             &iface,
             &struct_name,
         )?);
-        std::fs::write(&full, code)?;
-        register(&mut modules, &mut lib_mods, &rel);
+        add_file(rel, dotted, code)?;
     }
 
     for dotted in &found.errors {
         let rel = errors_file(dotted);
-        let full = srcdir.join(&rel);
-        if let Some(parent) = full.parent() {
-            std::fs::create_dir_all(parent)?;
-        }
         let errors = crate::yaml::load_errors(rootdir, dotted).unwrap_or_default();
-        std::fs::write(&full, crate::gen_error::render_errors(dotted, &errors))?;
-        register(&mut modules, &mut lib_mods, &rel);
+        add_file(
+            rel,
+            dotted,
+            crate::gen_error::render_errors(dotted, &errors),
+        )?;
     }
 
     for dotted in &found.events {
         let rel = events_file(dotted);
-        let full = srcdir.join(&rel);
-        if let Some(parent) = full.parent() {
-            std::fs::create_dir_all(parent)?;
-        }
         let events = crate::yaml::load_events(rootdir, dotted).unwrap_or_default();
-        std::fs::write(&full, crate::gen_error::render_events(dotted, &events))?;
-        register(&mut modules, &mut lib_mods, &rel);
+        add_file(
+            rel,
+            dotted,
+            crate::gen_error::render_events(dotted, &events),
+        )?;
     }
 
-    write_mod_tree(&srcdir, modules, lib_mods)?;
+    write_tree(&srcdir, files)?;
     Ok(())
 }
 
-fn register(
-    modules: &mut BTreeMap<PathBuf, BTreeSet<String>>,
-    lib_mods: &mut BTreeSet<String>,
-    rel: &Path,
-) {
-    let mut comps: Vec<String> = rel
-        .parent()
-        .map(|p| {
-            p.components()
-                .map(|c| c.as_os_str().to_string_lossy().into_owned())
-                .collect()
-        })
-        .unwrap_or_default();
-    let file_stem = rel
-        .file_stem()
-        .map(|s| s.to_string_lossy().into_owned())
-        .unwrap_or_default();
-    if comps.is_empty() {
-        lib_mods.insert(file_stem);
-        return;
-    }
-    let top = comps.remove(0);
-    lib_mods.insert(top.clone());
-    let mut dir = PathBuf::from(&top);
-    insert_child(modules, &dir, &comps, &file_stem);
-    let mut acc = PathBuf::from(&top);
-    for c in &comps {
-        acc.push(c);
-        dir = acc.clone();
-    }
-    let _ = dir;
+/// Strip the trailing `.rs` to get the module path a file would occupy.
+fn stem_path(rel: &Path) -> PathBuf {
+    let mut p = rel.to_path_buf();
+    p.set_extension("");
+    p
 }
 
-fn insert_child(
-    modules: &mut BTreeMap<PathBuf, BTreeSet<String>>,
-    dir: &Path,
-    rest: &[String],
-    leaf: &str,
-) {
-    if rest.is_empty() {
-        modules
-            .entry(dir.to_path_buf())
-            .or_default()
-            .insert(leaf.to_string());
-        return;
-    }
-    modules
-        .entry(dir.to_path_buf())
-        .or_default()
-        .insert(rest[0].clone());
-    let mut next = dir.to_path_buf();
-    next.push(&rest[0]);
-    insert_child(modules, &next, &rest[1..], leaf);
-}
-
-fn write_mod_tree(
-    srcdir: &Path,
-    modules: BTreeMap<PathBuf, BTreeSet<String>>,
-    lib_mods: BTreeSet<String>,
-) -> Result<()> {
-    let mut lib = String::new();
-    lib.push_str("//! Generated crate equivalent to phosphor-dbus-interfaces.\n");
-    for m in &lib_mods {
-        if has_children(&modules, &PathBuf::from(m)) {
-            lib.push_str(&format!("#[path = \"{m}/mod.rs\"]\npub mod {m};\n"));
+/// Write all files plus the `mod.rs`/`lib.rs` tree.
+///
+/// A file `a/bar.rs` whose directory `a/bar/` also holds generated files
+/// would lose the `mod bar` binding either way; instead the file's content
+/// is merged to the front of `a/bar/mod.rs`. Module paths are unchanged, so
+/// cross-references keep working and nothing is silently dropped.
+fn write_tree(srcdir: &Path, files: BTreeMap<PathBuf, (String, String)>) -> Result<()> {
+    let rels: Vec<PathBuf> = files.keys().cloned().collect();
+    // Interface content absorbed into a directory's own `mod.rs`.
+    let mut merged: BTreeMap<PathBuf, String> = BTreeMap::new();
+    let mut plain: BTreeMap<PathBuf, (String, String)> = BTreeMap::new();
+    for (rel, (dotted, content)) in files {
+        let stem = stem_path(&rel);
+        let shadowed = rels
+            .iter()
+            .any(|other| other != &rel && other.starts_with(&stem));
+        if shadowed {
+            if merged.insert(stem.clone(), content).is_some() {
+                anyhow::bail!("duplicate module for {dotted}");
+            }
         } else {
-            lib.push_str(&format!("pub mod {m};\n"));
+            plain.insert(rel, (dotted, content));
         }
     }
-    std::fs::write(srcdir.join("lib.rs"), lib)?;
 
-    for (dir, children) in &modules {
+    for (rel, (_, content)) in &plain {
+        let full = srcdir.join(rel);
+        if let Some(parent) = full.parent() {
+            std::fs::create_dir_all(parent)?;
+        }
+        std::fs::write(&full, content)?;
+    }
+
+    // Every directory holding generated files (plus merged ones) gets a
+    // `mod.rs`; the crate root gets `lib.rs`.
+    let mut dirs: BTreeSet<PathBuf> = BTreeSet::new();
+    for rel in plain.keys() {
+        let mut dir = rel.parent().map(Path::to_path_buf);
+        while let Some(d) = dir {
+            if d.as_os_str().is_empty() {
+                break;
+            }
+            dirs.insert(d.clone());
+            dir = d.parent().map(Path::to_path_buf);
+        }
+    }
+    dirs.extend(merged.keys().cloned());
+
+    for dir in &dirs {
+        let mut content = String::new();
+        if let Some(interface) = merged.get(dir) {
+            content.push_str(interface);
+            if !content.ends_with('\n') {
+                content.push('\n');
+            }
+        }
+        // Child files and child directories, sorted for determinism.
+        let mut children: BTreeSet<String> = BTreeSet::new();
+        for rel in plain.keys() {
+            if rel.parent() == Some(dir.as_path()) {
+                if let Some(stem) = rel.file_stem() {
+                    children.insert(stem.to_string_lossy().into_owned());
+                }
+            }
+        }
+        for sub in &dirs {
+            if let Ok(rest) = sub.strip_prefix(dir) {
+                // Only direct children; deeper ones are declared by their
+                // own mod.rs.
+                let mut comps = rest.components();
+                if let (Some(first), None) = (comps.next(), comps.next()) {
+                    children.insert(first.as_os_str().to_string_lossy().into_owned());
+                }
+            }
+        }
+        for c in &children {
+            let as_file = dir.join(format!("{c}.rs"));
+            let as_dir = dir.join(c);
+            let is_dir = dirs.contains(&as_dir);
+            let is_file = plain.contains_key(&as_file);
+            if is_dir {
+                content.push_str(&format!("#[path = \"{c}/mod.rs\"]\npub mod {c};\n"));
+            } else if is_file {
+                content.push_str(&format!("#[path = \"{c}.rs\"]\npub mod {c};\n"));
+            }
+        }
         let mod_rs = srcdir.join(dir).join("mod.rs");
         if let Some(parent) = mod_rs.parent() {
             std::fs::create_dir_all(parent)?;
         }
-        let mut content = String::new();
-        for c in children {
-            let child_path = dir.join(format!("{c}.rs"));
-            let child_full = srcdir.join(&child_path);
-            if child_full.exists() {
-                content.push_str(&format!("#[path = \"{c}.rs\"]\npub mod {c};\n"));
-            } else {
-                content.push_str(&format!("#[path = \"{c}/mod.rs\"]\npub mod {c};\n"));
-            }
-        }
         std::fs::write(&mod_rs, content)?;
     }
-    Ok(())
-}
 
-fn has_children(modules: &BTreeMap<PathBuf, BTreeSet<String>>, dir: &Path) -> bool {
-    modules.contains_key(dir)
+    let mut lib = String::new();
+    lib.push_str("//! Generated crate equivalent to phosphor-dbus-interfaces.\n");
+    if let Some(root_interface) = merged.get(&PathBuf::new()) {
+        lib.push_str(root_interface);
+        if !lib.ends_with('\n') {
+            lib.push('\n');
+        }
+    }
+    // Top-level modules: every first path component, whether it is a plain
+    // file or a directory. (`register`/`insert_child` previously built this
+    // incrementally; the two-pass layout computes it from final paths.)
+    let mut tops: BTreeSet<String> = BTreeSet::new();
+    for rel in plain.keys() {
+        if let Some(first) = rel.components().next() {
+            tops.insert(first.as_os_str().to_string_lossy().into_owned());
+        }
+    }
+    for d in dirs
+        .iter()
+        .filter(|d| d.parent().is_none_or(|p| p.as_os_str().is_empty()))
+    {
+        if let Some(name) = d.file_name() {
+            tops.insert(name.to_string_lossy().into_owned());
+        }
+    }
+    for t in &tops {
+        let as_file = PathBuf::from(format!("{t}.rs"));
+        let as_dir = PathBuf::from(t);
+        if dirs.contains(&as_dir) {
+            lib.push_str(&format!("#[path = \"{t}/mod.rs\"]\npub mod {t};\n"));
+        } else if plain.contains_key(&as_file) {
+            lib.push_str(&format!("pub mod {t};\n"));
+        }
+    }
+    std::fs::write(srcdir.join("lib.rs"), lib)?;
+    Ok(())
 }
 
 #[cfg(test)]
@@ -299,6 +344,8 @@ mod tests {
         assert!(out
             .join("gen/src/xyz/openbmc_project/sensor/value.rs")
             .exists());
+        // No interface may be silently dropped from the module tree.
+        assert_fully_linked(&out.join("gen/src"));
         let _ = std::fs::remove_dir_all(&out);
     }
 
@@ -340,5 +387,95 @@ mod tests {
         let proxy =
             crate::gen_proxy::render_proxy("xyz.openbmc_project.Software.Update", &iface).unwrap();
         assert!(proxy.contains("Fd<'_>"));
+    }
+
+    /// Every generated `.rs` file must be reachable from `lib.rs` through
+    /// `#[path]` declarations; otherwise an interface is silently dropped.
+    fn assert_fully_linked(srcdir: &Path) {
+        use std::collections::BTreeSet;
+        let all: BTreeSet<PathBuf> = walk_rs_files(srcdir).into_iter().collect();
+        let mut seen: BTreeSet<PathBuf> = BTreeSet::new();
+        let mut stack = vec![PathBuf::from("lib.rs")];
+        while let Some(f) = stack.pop() {
+            if !seen.insert(f.clone()) {
+                continue;
+            }
+            let text = std::fs::read_to_string(srcdir.join(&f)).unwrap_or_default();
+            for line in text.lines() {
+                let line = line.trim();
+                // `#[path = "..."]` is always immediately followed by its
+                // `pub mod ...;` line; the path alone determines reachability.
+                if let Some(rest) = line.strip_prefix("#[path = \"") {
+                    if let Some(end) = rest.find("\"]") {
+                        let parent = f.parent().unwrap_or(Path::new(""));
+                        stack.push(parent.join(PathBuf::from(&rest[..end])));
+                    }
+                }
+            }
+        }
+        assert_eq!(
+            seen, all,
+            "unreachable generated files: {all:?} vs {seen:?}"
+        );
+    }
+
+    fn walk_rs_files(dir: &Path) -> Vec<PathBuf> {
+        let mut out = Vec::new();
+        let mut stack = vec![dir.to_path_buf()];
+        while let Some(d) = stack.pop() {
+            let entries = std::fs::read_dir(&d).unwrap();
+            for e in entries.flatten() {
+                let p = e.path();
+                if p.is_dir() {
+                    stack.push(p);
+                } else if p.extension().is_some_and(|e| e == "rs") {
+                    out.push(p.strip_prefix(dir).unwrap().to_path_buf());
+                }
+            }
+        }
+        out
+    }
+
+    fn write_yaml(root: &Path, rel: &str) {
+        let full = root.join(rel);
+        std::fs::create_dir_all(full.parent().unwrap()).unwrap();
+        std::fs::write(&full, "description: test\n").unwrap();
+    }
+
+    #[test]
+    fn shadowed_interface_merges_into_parent_mod() {
+        let root = std::env::temp_dir().join(format!("rsty-bus-shadow-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        // `A.Bar` (file `a/bar.rs`) shadowed by `A.Bar.Baz` (dir `a/bar/`).
+        write_yaml(&root, "A/Bar.interface.yaml");
+        write_yaml(&root, "A/Bar/Baz.interface.yaml");
+        // A control that must stay a plain file.
+        write_yaml(&root, "A/Qux.interface.yaml");
+        let out = root.join("out");
+        generate_crate(&root, &out, "shadow-test").unwrap();
+        let src = out.join("src");
+        // The shadowed interface lives in the directory's own mod.rs...
+        let merged = std::fs::read_to_string(src.join("a/bar/mod.rs")).unwrap();
+        assert!(merged.contains("\"A.Bar\""), "{merged}");
+        // ...alongside the child module, and no orphan file remains.
+        assert!(merged.contains("pub mod baz"), "{merged}");
+        assert!(!src.join("a/bar.rs").exists());
+        assert!(src.join("a/qux.rs").exists());
+        assert_fully_linked(&src);
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn duplicate_output_path_fails() {
+        let root = std::env::temp_dir().join(format!("rsty-bus-dupe-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        // `T.Foo` and `T.FOO` map to the same snake-cased module.
+        write_yaml(&root, "T/Foo.interface.yaml");
+        write_yaml(&root, "T/FOO.interface.yaml");
+        let out = root.join("out");
+        let err = generate_crate(&root, &out, "dupe-test").unwrap_err();
+        let msg = format!("{err:?}");
+        assert!(msg.contains("T.Foo") && msg.contains("T.FOO"), "{msg}");
+        let _ = std::fs::remove_dir_all(&root);
     }
 }
