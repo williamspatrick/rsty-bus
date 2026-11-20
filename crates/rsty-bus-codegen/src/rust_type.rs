@@ -1,5 +1,12 @@
 use crate::dbus_type::{parse, DbusType};
 use anyhow::Result;
+
+/// Maximum tuple arity representable on the wire.
+///
+/// Both `serde` and `zvariant` only implement their serialization traits for
+/// tuples up to this size, so anything larger cannot be packed into a single
+/// D-Bus struct value.
+pub(crate) const MAX_TUPLE_ARITY: usize = 16;
 use heck::ToUpperCamelCase;
 
 /// Map a YAML type string to a Rust type.
@@ -43,11 +50,23 @@ fn render(t: &DbusType, iface: &str, variant_hint: Option<&str>, ordered: bool) 
             render(v, iface, None, false)?
         ),
         DbusType::Struct(items) => {
+            if items.len() > MAX_TUPLE_ARITY {
+                anyhow::bail!(
+                    "struct with {} members exceeds the {MAX_TUPLE_ARITY}-tuple limit",
+                    items.len()
+                );
+            }
             let parts: Result<Vec<_>> = items
                 .iter()
                 .map(|i| render(i, iface, None, false))
                 .collect();
-            format!("({})", parts?.join(", "))
+            let joined = parts?.join(", ");
+            if items.len() == 1 {
+                // A parenthesized type is not a 1-tuple; keep the comma.
+                format!("({joined},)")
+            } else {
+                format!("({joined})")
+            }
         }
         DbusType::Variant(_items) => match variant_hint {
             Some(hint) => hint.to_upper_camel_case(),

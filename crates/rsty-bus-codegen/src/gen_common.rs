@@ -26,6 +26,11 @@ pub fn render_common(dotted: &str, iface: &Interface) -> Result<String> {
     for (vname, items) in collect_variants(iface) {
         out.push_str(&render_variant_enum(dotted, &vname, &items)?);
     }
+    for m in &iface.methods {
+        if m.parameters.len() > crate::rust_type::MAX_TUPLE_ARITY {
+            out.push_str(&render_wide_struct(dotted, m)?);
+        }
+    }
     for p in &iface.properties {
         if let Some(d) = render_default_const(dotted, iface, p) {
             out.push_str(&d);
@@ -238,6 +243,44 @@ fn path_like(t: &crate::dbus_type::DbusType) -> bool {
         t,
         crate::dbus_type::DbusType::ObjectPath | crate::dbus_type::DbusType::Signature
     )
+}
+
+/// Named argument struct for a wide method (more parameters than fit in a
+/// tuple). Both sides use it: the client builds it instead of a tuple, and
+/// the server takes it as a single struct parameter. Deriving `Type` keeps
+/// introspection accurate; the derive macros have no field-count limit.
+fn render_wide_struct(dotted: &str, m: &crate::yaml::Method) -> Result<String> {
+    #[derive(askama::Template)]
+    #[template(path = "wide_struct.txt")]
+    struct WideStructTemplate {
+        name: String,
+        fields: Vec<WideField>,
+    }
+
+    struct WideField {
+        rust_name: String,
+        ty: String,
+    }
+
+    let fields: Vec<WideField> = m
+        .parameters
+        .iter()
+        .map(|p| {
+            let hint = crate::rust_type::variant_name_for_param(&m.name, &p.name);
+            Ok(WideField {
+                rust_name: crate::naming::fix_keyword(
+                    &heck::AsSnakeCase(p.name.as_str()).to_string(),
+                ),
+                ty: crate::rust_type::rust_param_type(&p.type_name, dotted, Some(&hint))?,
+            })
+        })
+        .collect::<Result<_>>()?;
+    WideStructTemplate {
+        name: crate::naming::wide_args_name(&m.name),
+        fields,
+    }
+    .render()
+    .map_err(|e| anyhow::anyhow!("{e}"))
 }
 
 /// `pub const DEFAULT_<PROP>` for scalar/enum-typed property defaults.
@@ -718,6 +761,26 @@ mod tests {
         let code = render_common("x.Y.Z", &iface).unwrap();
         assert!(code.contains("Int32(i32)"));
         assert!(code.contains("Int322(i32)"));
+    }
+
+    #[test]
+    fn wide_method_gets_argument_struct() {
+        let mut iface = Interface::default();
+        iface.methods.push(crate::yaml::Method {
+            name: "Wide".into(),
+            parameters: (0..17)
+                .map(|i| crate::yaml::PropField {
+                    name: format!("P{i}"),
+                    type_name: "uint32".into(),
+                    ..Default::default()
+                })
+                .collect(),
+            ..Default::default()
+        });
+        let code = render_common("x.Y.Z", &iface).unwrap();
+        assert!(code.contains("pub struct WideArgs"));
+        assert!(code.contains("pub p0: u32"));
+        assert!(code.contains("pub p16: u32"));
     }
 
     #[test]
