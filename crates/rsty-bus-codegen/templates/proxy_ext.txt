@@ -9,13 +9,13 @@ impl {{ trait_name }} for {{ proxy_struct }}<'_> {
     async fn properties(&self) -> ::zbus::Result<{{ props_struct }}> {
         let inner = self.inner();
         let map = ::zbus::fdo::PropertiesProxy::builder(inner.connection())
-            .destination(inner.destination().to_owned())?
-            .path(inner.path().to_owned())?
+            .destination(inner.destination().to_owned())
+            .path(inner.path().to_owned())
             .build()
             .await?
             .get_all(inner.interface().clone())
             .await?;
-        {{ props_struct }}::try_from(map).map_err(::zbus::Error::from)
+        {{ props_struct }}::try_from(map)
     }
 }
 

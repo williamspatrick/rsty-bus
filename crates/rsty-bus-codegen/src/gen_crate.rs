@@ -102,7 +102,7 @@ pub fn generate_crate(rootdir: &Path, outdir: &Path, crate_name: &str) -> Result
     std::fs::write(
         outdir.join("Cargo.toml"),
         format!(
-            "[package]\nname = \"{crate_name}\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n[dependencies]\nrsty-bus = {{ path = \"../rsty-bus\" }}\nserde = {{ version = \"1\", features = [\"derive\"] }}\nzbus = {{ version = \"5\", features = [\"tokio\"] }}\nzvariant = {{ version = \"5\" }}\n"
+            "[package]\nname = \"{crate_name}\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n[dependencies]\nrsty-bus = {{ path = \"../rsty-bus\" }}\nserde = {{ version = \"1\", features = [\"derive\"] }}\nzbus = {{ version = \"6\", features = [\"tokio\"] }}\n"
         ),
     )?;
 
@@ -362,7 +362,7 @@ mod tests {
             crate::gen_common::render_common("xyz.openbmc_project.Common.Threshold", &iface)
                 .unwrap();
         assert!(common.contains("pub enum TypeEnum"));
-        assert!(common.contains("impl ::zbus::zvariant::Basic for TypeEnum"));
+        assert!(common.contains("impl ::zbus::Basic for TypeEnum"));
     }
 
     #[test]
@@ -375,7 +375,7 @@ mod tests {
             crate::gen_common::render_common("xyz.openbmc_project.VirtualMedia.Legacy", &iface)
                 .unwrap();
         assert!(common.contains("MountFileDescriptorVariant"));
-        assert!(common.contains("OwnedValue"));
+        assert!(common.contains("OwnedVariant"));
     }
 
     #[test]

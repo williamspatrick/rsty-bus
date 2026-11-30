@@ -6,7 +6,11 @@
 
 use std::collections::HashMap;
 
-use zbus::zvariant::{self, Type, LE};
+use zbus::{
+    self,
+    wire::{self, LE},
+    Type,
+};
 
 #[rustfmt::skip]
 #[allow(dead_code)]
@@ -29,8 +33,8 @@ fn roundtrip<T>(v: T) -> T
 where
     T: serde::Serialize + serde::de::DeserializeOwned + PartialEq + std::fmt::Debug + Type,
 {
-    let ctxt = zvariant::serialized::Context::new_dbus(LE, 0);
-    let encoded = zvariant::to_bytes(ctxt, &v).unwrap();
+    let ctxt = wire::serialized::Context::new(LE, 0);
+    let encoded = wire::to_bytes(ctxt, &v).unwrap();
     let (decoded, _): (T, usize) = encoded.deserialize().unwrap();
     assert_eq!(decoded, v);
     decoded
@@ -112,24 +116,21 @@ fn generated_matches_fixture() {
 
 #[test]
 fn scalar_signatures() {
-    assert_eq!(u8::SIGNATURE, &zvariant::Signature::U8);
-    assert_eq!(bool::SIGNATURE, &zvariant::Signature::Bool);
-    assert_eq!(i16::SIGNATURE, &zvariant::Signature::I16);
-    assert_eq!(u16::SIGNATURE, &zvariant::Signature::U16);
-    assert_eq!(i32::SIGNATURE, &zvariant::Signature::I32);
-    assert_eq!(u32::SIGNATURE, &zvariant::Signature::U32);
-    assert_eq!(i64::SIGNATURE, &zvariant::Signature::I64);
-    assert_eq!(u64::SIGNATURE, &zvariant::Signature::U64);
-    assert_eq!(f64::SIGNATURE, &zvariant::Signature::F64);
-    assert_eq!(String::SIGNATURE, &zvariant::Signature::Str);
+    assert_eq!(u8::SIGNATURE, &zbus::Signature::U8);
+    assert_eq!(bool::SIGNATURE, &zbus::Signature::Bool);
+    assert_eq!(i16::SIGNATURE, &zbus::Signature::I16);
+    assert_eq!(u16::SIGNATURE, &zbus::Signature::U16);
+    assert_eq!(i32::SIGNATURE, &zbus::Signature::I32);
+    assert_eq!(u32::SIGNATURE, &zbus::Signature::U32);
+    assert_eq!(i64::SIGNATURE, &zbus::Signature::I64);
+    assert_eq!(u64::SIGNATURE, &zbus::Signature::U64);
+    assert_eq!(f64::SIGNATURE, &zbus::Signature::F64);
+    assert_eq!(String::SIGNATURE, &zbus::Signature::Str);
     assert_eq!(
-        zvariant::OwnedObjectPath::SIGNATURE,
-        &zvariant::Signature::ObjectPath
+        zbus::OwnedObjectPath::SIGNATURE,
+        &zbus::Signature::ObjectPath
     );
-    assert_eq!(
-        zvariant::Signature::SIGNATURE,
-        &zvariant::Signature::Signature
-    );
+    assert_eq!(zbus::Signature::SIGNATURE, &zbus::Signature::Signature);
 }
 
 #[test]
@@ -142,15 +143,15 @@ fn scalar_roundtrips() {
     roundtrip(0.5f64);
     roundtrip(f64::INFINITY);
     roundtrip("hi".to_string());
-    roundtrip(zvariant::OwnedObjectPath::try_from("/com/example").unwrap());
-    roundtrip(zvariant::Signature::try_from("a{sv}").unwrap());
+    roundtrip(zbus::OwnedObjectPath::try_from("/com/example").unwrap());
+    roundtrip(zbus::Signature::try_from("a{sv}").unwrap());
     let nan = roundtrip_nan();
     assert!(nan.is_nan());
 }
 
 fn roundtrip_nan() -> f64 {
-    let ctxt = zvariant::serialized::Context::new_dbus(LE, 0);
-    let encoded = zvariant::to_bytes(ctxt, &f64::NAN).unwrap();
+    let ctxt = wire::serialized::Context::new(LE, 0);
+    let encoded = wire::to_bytes(ctxt, &f64::NAN).unwrap();
     let (decoded, _): (f64, usize) = encoded.deserialize().unwrap();
     decoded
 }
@@ -169,7 +170,7 @@ fn container_signatures_and_roundtrips() {
 #[test]
 fn enum_wire_form() {
     use std::convert::TryFrom;
-    assert_eq!(Kind::SIGNATURE, &zvariant::Signature::Str);
+    assert_eq!(Kind::SIGNATURE, &zbus::Signature::Str);
     assert_eq!(Kind::Fixed.as_str(), "com.example.AllTypes.Kind.Fixed");
     assert_eq!(
         Kind::from_str("com.example.AllTypes.Kind.Variable"),
@@ -180,17 +181,17 @@ fn enum_wire_form() {
     roundtrip(Kind::Fixed);
 
     // Invalid strings are rejected on the wire too.
-    let ctxt = zvariant::serialized::Context::new_dbus(LE, 0);
-    let encoded = zvariant::to_bytes(ctxt, &"bogus".to_string()).unwrap();
+    let ctxt = wire::serialized::Context::new(LE, 0);
+    let encoded = wire::to_bytes(ctxt, &"bogus".to_string()).unwrap();
     assert!(encoded.deserialize::<Kind>().is_err());
-    assert!(Kind::try_from(zvariant::Value::new("bogus")).is_err());
+    assert!(Kind::try_from(zbus::Variant::new("bogus")).is_err());
 }
 
 #[test]
 fn variant_enums_roundtrip() {
     use std::convert::TryFrom;
-    assert_eq!(ModeVariant::SIGNATURE, &zvariant::Signature::Variant);
-    assert_eq!(ChoiceVariant::SIGNATURE, &zvariant::Signature::Variant);
+    assert_eq!(ModeVariant::SIGNATURE, &zbus::Signature::Variant);
+    assert_eq!(ChoiceVariant::SIGNATURE, &zbus::Signature::Variant);
 
     roundtrip(ModeVariant::Kind(Kind::Fixed));
     roundtrip(ModeVariant::Other(Other::Beta));
@@ -199,7 +200,7 @@ fn variant_enums_roundtrip() {
     roundtrip(ChoiceVariant::String("x".to_string()));
 
     // Wrong member type is rejected.
-    assert!(ModeVariant::try_from(zvariant::Value::new(42u8)).is_err());
+    assert!(ModeVariant::try_from(zbus::Variant::new(42u8)).is_err());
 }
 
 #[test]
@@ -235,15 +236,15 @@ fn error_names_are_fqdn() {
     );
 }
 
-fn ov<T>(v: T) -> zvariant::OwnedValue
+fn ov<T>(v: T) -> zbus::OwnedVariant
 where
-    T: Into<zvariant::Value<'static>>,
+    T: Into<zbus::Variant<'static>>,
 {
-    let val: zvariant::Value<'static> = v.into();
-    zvariant::OwnedValue::try_from(val).expect("convertible")
+    let val: zbus::Variant<'static> = v.into();
+    zbus::OwnedVariant::try_from(val).expect("convertible")
 }
 
-fn full_properties_map() -> std::collections::HashMap<String, zvariant::OwnedValue> {
+fn full_properties_map() -> std::collections::HashMap<String, zbus::OwnedVariant> {
     use std::collections::HashMap;
     let mut map = HashMap::new();
     map.insert("Flag".into(), ov(true));
@@ -256,11 +257,11 @@ fn full_properties_map() -> std::collections::HashMap<String, zvariant::OwnedVal
     map.insert("Label".into(), ov("hi".to_string()));
     map.insert(
         "Path".into(),
-        ov(zvariant::OwnedObjectPath::try_from("/com/example/all").unwrap()),
+        ov(zbus::OwnedObjectPath::try_from("/com/example/all").unwrap()),
     );
     map.insert(
         "Sig".into(),
-        ov(zvariant::Signature::try_from("a{sv}").unwrap()),
+        ov(zbus::Signature::try_from("a{sv}").unwrap()),
     );
     map.insert("Numbers".into(), ov(vec![1u32, 2u32]));
     map.insert("Unique".into(), ov(vec!["a".to_string(), "b".to_string()]));
@@ -269,8 +270,8 @@ fn full_properties_map() -> std::collections::HashMap<String, zvariant::OwnedVal
         ov(HashMap::from([("k".to_string(), 1u64)])),
     );
     map.insert("Pair".into(), {
-        let strukt = zvariant::Structure::from((7i32, "seven".to_string()));
-        zvariant::OwnedValue::try_from(zvariant::Value::from(strukt)).unwrap()
+        let strukt = zbus::Structure::from((7i32, "seven".to_string()));
+        zbus::OwnedVariant::try_from(zbus::Variant::from(strukt)).unwrap()
     });
     map.insert("Choice".into(), ov(ChoiceVariant::Boolean(true)));
     map.insert("Mode".into(), ov(ModeVariant::Kind(Kind::Fixed)));
@@ -325,21 +326,21 @@ fn properties_missing_with_default_falls_back() {
 #[test]
 fn properties_missing_without_default_errors() {
     use std::convert::TryFrom;
-    use zvariant::Error;
+    use zbus::Error;
     let mut map = full_properties_map();
     map.remove("Sig");
     let err = alltypes::AllTypesProperties::try_from(map).unwrap_err();
-    assert!(matches!(err, Error::Message(ref m) if m.contains("Sig")));
+    assert!(matches!(err, Error::Failure(ref m) if m.contains("Sig")));
 }
 
 #[test]
 fn properties_wrong_type_errors() {
     use std::convert::TryFrom;
-    use zvariant::Error;
+    use zbus::Error;
     let mut map = full_properties_map();
     map.insert("Counter".into(), ov("not a number".to_string()));
     let err = alltypes::AllTypesProperties::try_from(map).unwrap_err();
-    assert!(matches!(err, Error::Message(ref m) if m.contains("Counter")));
+    assert!(matches!(err, Error::Failure(ref m) if m.contains("Counter")));
 }
 
 #[test]
@@ -354,7 +355,7 @@ fn properties_ignores_unknown_keys() {
 fn unpack_interface_from_managed_objects() {
     use std::collections::HashMap;
     use zbus::names::OwnedInterfaceName;
-    let mut ifaces: HashMap<OwnedInterfaceName, HashMap<String, zvariant::OwnedValue>> =
+    let mut ifaces: HashMap<OwnedInterfaceName, HashMap<String, zbus::OwnedVariant>> =
         HashMap::new();
     ifaces.insert(
         OwnedInterfaceName::try_from("com.example.AllTypes").unwrap(),
@@ -362,7 +363,7 @@ fn unpack_interface_from_managed_objects() {
     );
     let mut objects: zbus::fdo::ManagedObjects = HashMap::new();
     objects.insert(
-        zvariant::OwnedObjectPath::try_from("/com/example/all").unwrap(),
+        zbus::OwnedObjectPath::try_from("/com/example/all").unwrap(),
         ifaces,
     );
     let props: alltypes::AllTypesProperties =

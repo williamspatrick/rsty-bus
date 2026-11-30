@@ -22,4 +22,4 @@ futures-lite = "2"
 noyalib = "0.0.64"
 rsty-bus = { path = "../rsty-bus" }
 tokio = { version = "1", features = ["rt", "net", "time"] }
-zbus = { version = "5", features = ["tokio", "p2p"] }
+zbus = { version = "6", features = ["tokio", "p2p"] }

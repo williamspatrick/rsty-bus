@@ -7,5 +7,4 @@ description = "Runtime helpers for zbus-based OpenBMC interfaces"
 
 [dependencies]
 serde = { version = "1", features = ["derive"] }
-zbus = { version = "5", features = ["tokio"] }
-zvariant = { version = "5" }
+zbus = { version = "6", features = ["tokio"] }

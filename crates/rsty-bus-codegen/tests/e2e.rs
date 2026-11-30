@@ -125,8 +125,6 @@ fn calculator_e2e() {
     assert_eq!(calculator::DEFAULT_PRECISION, 2);
 
     let (p0, p1) = std::os::unix::net::UnixStream::pair().unwrap();
-    p0.set_nonblocking(true).unwrap();
-    p1.set_nonblocking(true).unwrap();
     let (ready_tx, ready_rx) = std::sync::mpsc::channel::<()>();
     let (shutdown_tx, shutdown_rx) = tokio::sync::oneshot::channel::<()>();
 
@@ -137,11 +135,9 @@ fn calculator_e2e() {
             .build()
             .unwrap()
             .block_on(async move {
-                let p0 = tokio::net::UnixStream::from_std(p0).unwrap();
                 let guid = zbus::Guid::generate();
                 let conn = zbus::connection::Builder::unix_stream(p0)
                     .server(guid)
-                    .unwrap()
                     .p2p()
                     .serve_at(
                         "/com/example/Calculator",
@@ -150,9 +146,7 @@ fn calculator_e2e() {
                             mac: Mutex::new("00:11:22:33:44:55".to_string()),
                         },
                     )
-                    .unwrap()
                     .serve_at("/com/example/CalculatorDefaults", CalculatorServer)
-                    .unwrap()
                     .build()
                     .await
                     .unwrap();
@@ -170,7 +164,6 @@ fn calculator_e2e() {
             .build()
             .unwrap()
             .block_on(async move {
-                let p1 = tokio::net::UnixStream::from_std(p1).unwrap();
                 let conn = zbus::connection::Builder::unix_stream(p1)
                     .p2p()
                     .build()
@@ -180,9 +173,7 @@ fn calculator_e2e() {
 
                 let proxy = CalculatorProxyProxy::builder(&conn)
                     .destination("com.example.Calculator")
-                    .unwrap()
                     .path("/com/example/Calculator")
-                    .unwrap()
                     .build()
                     .await
                     .unwrap();
@@ -208,9 +199,7 @@ fn calculator_e2e() {
                 assert_eq!(proxy.mac_address().await.unwrap(), "00:11:22:33:44:55");
                 let xml = zbus::fdo::IntrospectableProxy::builder(&conn)
                     .destination("com.example.Calculator")
-                    .unwrap()
                     .path("/com/example/Calculator")
-                    .unwrap()
                     .build()
                     .await
                     .unwrap()
@@ -242,9 +231,7 @@ fn calculator_e2e() {
                 // The generated server defaults return errors.
                 let defaults = CalculatorProxyProxy::builder(&conn)
                     .destination("com.example.Calculator")
-                    .unwrap()
                     .path("/com/example/CalculatorDefaults")
-                    .unwrap()
                     .build()
                     .await
                     .unwrap();

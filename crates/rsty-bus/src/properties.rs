@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 
-use zvariant::OwnedValue;
+use zbus::OwnedVariant;
 
 /// Extract one interface's properties from a `GetManagedObjects` result and
 /// map them into the generated `Properties` struct.
@@ -13,20 +13,20 @@ pub fn unpack_interface<T>(
     objects: &zbus::fdo::ManagedObjects,
     path: &str,
     interface: &str,
-) -> Result<T, zvariant::Error>
+) -> Result<T, zbus::Error>
 where
-    T: TryFrom<HashMap<String, OwnedValue>, Error = zvariant::Error>,
+    T: TryFrom<HashMap<String, OwnedVariant>, Error = zbus::Error>,
 {
     let ifaces = objects
         .iter()
         .find(|(p, _)| p.as_str() == path)
         .map(|(_, v)| v)
-        .ok_or(zvariant::Error::IncorrectType)?;
+        .ok_or(zbus::Error::IncorrectType)?;
     let props = ifaces
         .iter()
         .find(|(k, _)| k.as_str() == interface)
         .map(|(_, v)| v.clone())
-        .ok_or(zvariant::Error::IncorrectType)?;
+        .ok_or(zbus::Error::IncorrectType)?;
     T::try_from(props)
 }
 
@@ -34,14 +34,14 @@ where
 mod tests {
     use super::*;
     use zbus::names::{InterfaceName, OwnedInterfaceName};
-    use zvariant::{ObjectPath, OwnedObjectPath, Value};
+    use zbus::{ObjectPath, OwnedObjectPath, Variant};
 
-    fn sample() -> HashMap<OwnedObjectPath, HashMap<OwnedInterfaceName, HashMap<String, OwnedValue>>>
-    {
+    fn sample(
+    ) -> HashMap<OwnedObjectPath, HashMap<OwnedInterfaceName, HashMap<String, OwnedVariant>>> {
         let mut props = HashMap::new();
         props.insert(
             "Value".to_string(),
-            OwnedValue::try_from(Value::F64(3.5)).unwrap(),
+            OwnedVariant::try_from(Variant::F64(3.5)).unwrap(),
         );
         let mut ifaces = HashMap::new();
         ifaces.insert(
@@ -61,10 +61,10 @@ mod tests {
         value: f64,
     }
 
-    impl TryFrom<HashMap<String, OwnedValue>> for SensorProps {
-        type Error = zvariant::Error;
-        fn try_from(map: HashMap<String, OwnedValue>) -> Result<Self, Self::Error> {
-            let v = map.get("Value").ok_or(zvariant::Error::IncorrectType)?;
+    impl TryFrom<HashMap<String, OwnedVariant>> for SensorProps {
+        type Error = zbus::Error;
+        fn try_from(map: HashMap<String, OwnedVariant>) -> Result<Self, Self::Error> {
+            let v = map.get("Value").ok_or(zbus::Error::IncorrectType)?;
             let value = f64::try_from(v.clone())?;
             Ok(Self { value })
         }

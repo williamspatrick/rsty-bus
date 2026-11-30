@@ -33,42 +33,42 @@ impl Kind {
     }
 }
 
-impl ::zbus::zvariant::Type for Kind {
-    const SIGNATURE: &'static ::zbus::zvariant::Signature = &::zbus::zvariant::Signature::Str;
+impl ::zbus::Type for Kind {
+    const SIGNATURE: &'static ::zbus::Signature = &::zbus::Signature::Str;
 }
 
-impl ::zbus::zvariant::Basic for Kind {
+impl ::zbus::Basic for Kind {
     const SIGNATURE_CHAR: char = 's';
     const SIGNATURE_STR: &'static str = "s";
 }
 
-impl<'a> ::std::convert::TryFrom<::zbus::zvariant::Value<'a>> for Kind {
-    type Error = ::zbus::zvariant::Error;
-    fn try_from(v: ::zbus::zvariant::Value<'a>) -> ::std::result::Result<Self, ::zbus::zvariant::Error> {
+impl<'a> ::std::convert::TryFrom<::zbus::Variant<'a>> for Kind {
+    type Error = ::zbus::Error;
+    fn try_from(v: ::zbus::Variant<'a>) -> ::std::result::Result<Self, ::zbus::Error> {
         match v {
-            ::zbus::zvariant::Value::Str(s) => Self::from_str(&s).ok_or(::zbus::zvariant::Error::IncorrectType),
-            _ => Err(::zbus::zvariant::Error::IncorrectType),
+            ::zbus::Variant::Str(s) => Self::from_str(&s).ok_or(::zbus::Error::IncorrectType),
+            _ => Err(::zbus::Error::IncorrectType),
         }
     }
 }
 
-impl ::std::convert::TryFrom<::zbus::zvariant::OwnedValue> for Kind {
-    type Error = ::zbus::zvariant::Error;
-    fn try_from(v: ::zbus::zvariant::OwnedValue) -> ::std::result::Result<Self, ::zbus::zvariant::Error> {
-        let ve: ::zbus::zvariant::Value<'_> = v.into();
-        <Self as ::std::convert::TryFrom<::zbus::zvariant::Value<'_>>>::try_from(ve)
+impl ::std::convert::TryFrom<::zbus::OwnedVariant> for Kind {
+    type Error = ::zbus::Error;
+    fn try_from(v: ::zbus::OwnedVariant) -> ::std::result::Result<Self, ::zbus::Error> {
+        let ve: ::zbus::Variant<'_> = v.into();
+        <Self as ::std::convert::TryFrom<::zbus::Variant<'_>>>::try_from(ve)
     }
 }
 
-impl<'a> ::std::convert::From<Kind> for ::zbus::zvariant::Value<'a> {
+impl<'a> ::std::convert::From<Kind> for ::zbus::Variant<'a> {
     fn from(v: Kind) -> Self {
         Self::from(v.as_str().to_owned())
     }
 }
 
-impl ::std::convert::From<Kind> for ::zbus::zvariant::OwnedValue {
+impl ::std::convert::From<Kind> for ::zbus::OwnedVariant {
     fn from(v: Kind) -> Self {
-        Self::try_from(::zbus::zvariant::Value::from(v)).expect("string converts")
+        Self::try_from(::zbus::Variant::from(v)).expect("string converts")
     }
 }
 
@@ -83,8 +83,7 @@ impl<'de> ::serde::Deserialize<'de> for Kind {
         let s = <::std::string::String as ::serde::Deserialize>::deserialize(d)?;
         Self::from_str(&s).ok_or_else(|| ::serde::de::Error::custom("invalid enum string"))
     }
-}
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+}#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum Other {
 
     Alpha,
@@ -116,42 +115,42 @@ impl Other {
     }
 }
 
-impl ::zbus::zvariant::Type for Other {
-    const SIGNATURE: &'static ::zbus::zvariant::Signature = &::zbus::zvariant::Signature::Str;
+impl ::zbus::Type for Other {
+    const SIGNATURE: &'static ::zbus::Signature = &::zbus::Signature::Str;
 }
 
-impl ::zbus::zvariant::Basic for Other {
+impl ::zbus::Basic for Other {
     const SIGNATURE_CHAR: char = 's';
     const SIGNATURE_STR: &'static str = "s";
 }
 
-impl<'a> ::std::convert::TryFrom<::zbus::zvariant::Value<'a>> for Other {
-    type Error = ::zbus::zvariant::Error;
-    fn try_from(v: ::zbus::zvariant::Value<'a>) -> ::std::result::Result<Self, ::zbus::zvariant::Error> {
+impl<'a> ::std::convert::TryFrom<::zbus::Variant<'a>> for Other {
+    type Error = ::zbus::Error;
+    fn try_from(v: ::zbus::Variant<'a>) -> ::std::result::Result<Self, ::zbus::Error> {
         match v {
-            ::zbus::zvariant::Value::Str(s) => Self::from_str(&s).ok_or(::zbus::zvariant::Error::IncorrectType),
-            _ => Err(::zbus::zvariant::Error::IncorrectType),
+            ::zbus::Variant::Str(s) => Self::from_str(&s).ok_or(::zbus::Error::IncorrectType),
+            _ => Err(::zbus::Error::IncorrectType),
         }
     }
 }
 
-impl ::std::convert::TryFrom<::zbus::zvariant::OwnedValue> for Other {
-    type Error = ::zbus::zvariant::Error;
-    fn try_from(v: ::zbus::zvariant::OwnedValue) -> ::std::result::Result<Self, ::zbus::zvariant::Error> {
-        let ve: ::zbus::zvariant::Value<'_> = v.into();
-        <Self as ::std::convert::TryFrom<::zbus::zvariant::Value<'_>>>::try_from(ve)
+impl ::std::convert::TryFrom<::zbus::OwnedVariant> for Other {
+    type Error = ::zbus::Error;
+    fn try_from(v: ::zbus::OwnedVariant) -> ::std::result::Result<Self, ::zbus::Error> {
+        let ve: ::zbus::Variant<'_> = v.into();
+        <Self as ::std::convert::TryFrom<::zbus::Variant<'_>>>::try_from(ve)
     }
 }
 
-impl<'a> ::std::convert::From<Other> for ::zbus::zvariant::Value<'a> {
+impl<'a> ::std::convert::From<Other> for ::zbus::Variant<'a> {
     fn from(v: Other) -> Self {
         Self::from(v.as_str().to_owned())
     }
 }
 
-impl ::std::convert::From<Other> for ::zbus::zvariant::OwnedValue {
+impl ::std::convert::From<Other> for ::zbus::OwnedVariant {
     fn from(v: Other) -> Self {
-        Self::try_from(::zbus::zvariant::Value::from(v)).expect("string converts")
+        Self::try_from(::zbus::Variant::from(v)).expect("string converts")
     }
 }
 
@@ -166,8 +165,7 @@ impl<'de> ::serde::Deserialize<'de> for Other {
         let s = <::std::string::String as ::serde::Deserialize>::deserialize(d)?;
         Self::from_str(&s).ok_or_else(|| ::serde::de::Error::custom("invalid enum string"))
     }
-}
-#[derive(Debug, Clone, PartialEq)]
+}#[derive(Debug, Clone, PartialEq)]
 pub enum ChoiceVariant {
 
     Boolean(bool),
@@ -176,23 +174,23 @@ pub enum ChoiceVariant {
 
 }
 
-impl ::zbus::zvariant::Type for ChoiceVariant {
-    const SIGNATURE: &'static ::zbus::zvariant::Signature = &::zbus::zvariant::Signature::Variant;
+impl ::zbus::Type for ChoiceVariant {
+    const SIGNATURE: &'static ::zbus::Signature = &::zbus::Signature::Variant;
 }
 
-impl ::std::convert::From<ChoiceVariant> for ::zbus::zvariant::OwnedValue {
+impl ::std::convert::From<ChoiceVariant> for ::zbus::OwnedVariant {
     fn from(v: ChoiceVariant) -> Self {
         match v {
 
-            ChoiceVariant::Boolean(x) => Self::try_from(::zbus::zvariant::Value::from(x)).expect("variant member converts"),
+            ChoiceVariant::Boolean(x) => Self::try_from(::zbus::Variant::from(x)).expect("variant member converts"),
 
-            ChoiceVariant::String(x) => Self::try_from(::zbus::zvariant::Value::from(x)).expect("variant member converts"),
+            ChoiceVariant::String(x) => Self::try_from(::zbus::Variant::from(x)).expect("variant member converts"),
 
         }
     }
 }
 
-impl<'a> ::std::convert::From<ChoiceVariant> for ::zbus::zvariant::Value<'a> {
+impl<'a> ::std::convert::From<ChoiceVariant> for ::zbus::Variant<'a> {
     fn from(v: ChoiceVariant) -> Self {
         match v {
 
@@ -206,45 +204,44 @@ impl<'a> ::std::convert::From<ChoiceVariant> for ::zbus::zvariant::Value<'a> {
 
 impl ::serde::Serialize for ChoiceVariant {
     fn serialize<S: ::serde::Serializer>(&self, s: S) -> ::std::result::Result<S::Ok, S::Error> {
-        <::zbus::zvariant::OwnedValue as ::serde::Serialize>::serialize(&::zbus::zvariant::OwnedValue::from(self.clone()), s)
+        <::zbus::OwnedVariant as ::serde::Serialize>::serialize(&::zbus::OwnedVariant::from(self.clone()), s)
     }
 }
 
 impl<'de> ::serde::Deserialize<'de> for ChoiceVariant {
     fn deserialize<D: ::serde::Deserializer<'de>>(d: D) -> ::std::result::Result<Self, D::Error> {
-        let v = <::zbus::zvariant::OwnedValue as ::serde::Deserialize>::deserialize(d)?;
-        <Self as ::std::convert::TryFrom<::zbus::zvariant::OwnedValue>>::try_from(v).map_err(::serde::de::Error::custom)
+        let v = <::zbus::OwnedVariant as ::serde::Deserialize>::deserialize(d)?;
+        <Self as ::std::convert::TryFrom<::zbus::OwnedVariant>>::try_from(v).map_err(::serde::de::Error::custom)
     }
 }
 
-impl ::std::convert::TryFrom<::zbus::zvariant::OwnedValue> for ChoiceVariant {
-    type Error = ::zbus::zvariant::Error;
-    fn try_from(v: ::zbus::zvariant::OwnedValue) -> ::std::result::Result<Self, ::zbus::zvariant::Error> {
+impl ::std::convert::TryFrom<::zbus::OwnedVariant> for ChoiceVariant {
+    type Error = ::zbus::Error;
+    fn try_from(v: ::zbus::OwnedVariant) -> ::std::result::Result<Self, ::zbus::Error> {
 
-        if let ::std::result::Result::Ok(x) = <bool as ::std::convert::TryFrom<::zbus::zvariant::OwnedValue>>::try_from(v.clone()) { return ::std::result::Result::Ok(ChoiceVariant::Boolean(x)); }
+        if let ::std::result::Result::Ok(x) = <bool as ::std::convert::TryFrom<::zbus::OwnedVariant>>::try_from(v.clone()) { return ::std::result::Result::Ok(ChoiceVariant::Boolean(x)); }
 
-        if let ::std::result::Result::Ok(x) = <::std::string::String as ::std::convert::TryFrom<::zbus::zvariant::OwnedValue>>::try_from(v.clone()) { return ::std::result::Result::Ok(ChoiceVariant::String(x)); }
-
-
-        ::std::result::Result::Err(::zbus::zvariant::Error::IncorrectType)
-
-    }
-}
-
-impl<'a> ::std::convert::TryFrom<::zbus::zvariant::Value<'a>> for ChoiceVariant {
-    type Error = ::zbus::zvariant::Error;
-    fn try_from(v: ::zbus::zvariant::Value<'a>) -> ::std::result::Result<Self, ::zbus::zvariant::Error> {
-
-        if let ::std::result::Result::Ok(x) = <bool as ::std::convert::TryFrom<::zbus::zvariant::Value<'_>>>::try_from(v.clone()) { return ::std::result::Result::Ok(ChoiceVariant::Boolean(x)); }
-
-        if let ::std::result::Result::Ok(x) = <::std::string::String as ::std::convert::TryFrom<::zbus::zvariant::Value<'_>>>::try_from(v.clone()) { return ::std::result::Result::Ok(ChoiceVariant::String(x)); }
+        if let ::std::result::Result::Ok(x) = <::std::string::String as ::std::convert::TryFrom<::zbus::OwnedVariant>>::try_from(v.clone()) { return ::std::result::Result::Ok(ChoiceVariant::String(x)); }
 
 
-        ::std::result::Result::Err(::zbus::zvariant::Error::IncorrectType)
+        ::std::result::Result::Err(::zbus::Error::IncorrectType)
 
     }
 }
-#[derive(Debug, Clone, PartialEq)]
+
+impl<'a> ::std::convert::TryFrom<::zbus::Variant<'a>> for ChoiceVariant {
+    type Error = ::zbus::Error;
+    fn try_from(v: ::zbus::Variant<'a>) -> ::std::result::Result<Self, ::zbus::Error> {
+
+        if let ::std::result::Result::Ok(x) = <bool as ::std::convert::TryFrom<::zbus::Variant<'_>>>::try_from(v.clone()) { return ::std::result::Result::Ok(ChoiceVariant::Boolean(x)); }
+
+        if let ::std::result::Result::Ok(x) = <::std::string::String as ::std::convert::TryFrom<::zbus::Variant<'_>>>::try_from(v.clone()) { return ::std::result::Result::Ok(ChoiceVariant::String(x)); }
+
+
+        ::std::result::Result::Err(::zbus::Error::IncorrectType)
+
+    }
+}#[derive(Debug, Clone, PartialEq)]
 pub enum ModeVariant {
 
     Kind(Kind),
@@ -253,23 +250,23 @@ pub enum ModeVariant {
 
 }
 
-impl ::zbus::zvariant::Type for ModeVariant {
-    const SIGNATURE: &'static ::zbus::zvariant::Signature = &::zbus::zvariant::Signature::Variant;
+impl ::zbus::Type for ModeVariant {
+    const SIGNATURE: &'static ::zbus::Signature = &::zbus::Signature::Variant;
 }
 
-impl ::std::convert::From<ModeVariant> for ::zbus::zvariant::OwnedValue {
+impl ::std::convert::From<ModeVariant> for ::zbus::OwnedVariant {
     fn from(v: ModeVariant) -> Self {
         match v {
 
-            ModeVariant::Kind(x) => Self::try_from(::zbus::zvariant::Value::from(x)).expect("variant member converts"),
+            ModeVariant::Kind(x) => Self::try_from(::zbus::Variant::from(x)).expect("variant member converts"),
 
-            ModeVariant::Other(x) => Self::try_from(::zbus::zvariant::Value::from(x)).expect("variant member converts"),
+            ModeVariant::Other(x) => Self::try_from(::zbus::Variant::from(x)).expect("variant member converts"),
 
         }
     }
 }
 
-impl<'a> ::std::convert::From<ModeVariant> for ::zbus::zvariant::Value<'a> {
+impl<'a> ::std::convert::From<ModeVariant> for ::zbus::Variant<'a> {
     fn from(v: ModeVariant) -> Self {
         match v {
 
@@ -283,45 +280,44 @@ impl<'a> ::std::convert::From<ModeVariant> for ::zbus::zvariant::Value<'a> {
 
 impl ::serde::Serialize for ModeVariant {
     fn serialize<S: ::serde::Serializer>(&self, s: S) -> ::std::result::Result<S::Ok, S::Error> {
-        <::zbus::zvariant::OwnedValue as ::serde::Serialize>::serialize(&::zbus::zvariant::OwnedValue::from(self.clone()), s)
+        <::zbus::OwnedVariant as ::serde::Serialize>::serialize(&::zbus::OwnedVariant::from(self.clone()), s)
     }
 }
 
 impl<'de> ::serde::Deserialize<'de> for ModeVariant {
     fn deserialize<D: ::serde::Deserializer<'de>>(d: D) -> ::std::result::Result<Self, D::Error> {
-        let v = <::zbus::zvariant::OwnedValue as ::serde::Deserialize>::deserialize(d)?;
-        <Self as ::std::convert::TryFrom<::zbus::zvariant::OwnedValue>>::try_from(v).map_err(::serde::de::Error::custom)
+        let v = <::zbus::OwnedVariant as ::serde::Deserialize>::deserialize(d)?;
+        <Self as ::std::convert::TryFrom<::zbus::OwnedVariant>>::try_from(v).map_err(::serde::de::Error::custom)
     }
 }
 
-impl ::std::convert::TryFrom<::zbus::zvariant::OwnedValue> for ModeVariant {
-    type Error = ::zbus::zvariant::Error;
-    fn try_from(v: ::zbus::zvariant::OwnedValue) -> ::std::result::Result<Self, ::zbus::zvariant::Error> {
+impl ::std::convert::TryFrom<::zbus::OwnedVariant> for ModeVariant {
+    type Error = ::zbus::Error;
+    fn try_from(v: ::zbus::OwnedVariant) -> ::std::result::Result<Self, ::zbus::Error> {
 
-        if let ::std::result::Result::Ok(x) = <Kind as ::std::convert::TryFrom<::zbus::zvariant::OwnedValue>>::try_from(v.clone()) { return ::std::result::Result::Ok(ModeVariant::Kind(x)); }
+        if let ::std::result::Result::Ok(x) = <Kind as ::std::convert::TryFrom<::zbus::OwnedVariant>>::try_from(v.clone()) { return ::std::result::Result::Ok(ModeVariant::Kind(x)); }
 
-        if let ::std::result::Result::Ok(x) = <Other as ::std::convert::TryFrom<::zbus::zvariant::OwnedValue>>::try_from(v.clone()) { return ::std::result::Result::Ok(ModeVariant::Other(x)); }
-
-
-        ::std::result::Result::Err(::zbus::zvariant::Error::IncorrectType)
-
-    }
-}
-
-impl<'a> ::std::convert::TryFrom<::zbus::zvariant::Value<'a>> for ModeVariant {
-    type Error = ::zbus::zvariant::Error;
-    fn try_from(v: ::zbus::zvariant::Value<'a>) -> ::std::result::Result<Self, ::zbus::zvariant::Error> {
-
-        if let ::std::result::Result::Ok(x) = <Kind as ::std::convert::TryFrom<::zbus::zvariant::Value<'_>>>::try_from(v.clone()) { return ::std::result::Result::Ok(ModeVariant::Kind(x)); }
-
-        if let ::std::result::Result::Ok(x) = <Other as ::std::convert::TryFrom<::zbus::zvariant::Value<'_>>>::try_from(v.clone()) { return ::std::result::Result::Ok(ModeVariant::Other(x)); }
+        if let ::std::result::Result::Ok(x) = <Other as ::std::convert::TryFrom<::zbus::OwnedVariant>>::try_from(v.clone()) { return ::std::result::Result::Ok(ModeVariant::Other(x)); }
 
 
-        ::std::result::Result::Err(::zbus::zvariant::Error::IncorrectType)
+        ::std::result::Result::Err(::zbus::Error::IncorrectType)
 
     }
 }
-#[derive(Debug, Clone, PartialEq)]
+
+impl<'a> ::std::convert::TryFrom<::zbus::Variant<'a>> for ModeVariant {
+    type Error = ::zbus::Error;
+    fn try_from(v: ::zbus::Variant<'a>) -> ::std::result::Result<Self, ::zbus::Error> {
+
+        if let ::std::result::Result::Ok(x) = <Kind as ::std::convert::TryFrom<::zbus::Variant<'_>>>::try_from(v.clone()) { return ::std::result::Result::Ok(ModeVariant::Kind(x)); }
+
+        if let ::std::result::Result::Ok(x) = <Other as ::std::convert::TryFrom<::zbus::Variant<'_>>>::try_from(v.clone()) { return ::std::result::Result::Ok(ModeVariant::Other(x)); }
+
+
+        ::std::result::Result::Err(::zbus::Error::IncorrectType)
+
+    }
+}#[derive(Debug, Clone, PartialEq)]
 pub enum PickVariant {
 
     Set0(::std::vec::Vec<Kind>),
@@ -330,23 +326,23 @@ pub enum PickVariant {
 
 }
 
-impl ::zbus::zvariant::Type for PickVariant {
-    const SIGNATURE: &'static ::zbus::zvariant::Signature = &::zbus::zvariant::Signature::Variant;
+impl ::zbus::Type for PickVariant {
+    const SIGNATURE: &'static ::zbus::Signature = &::zbus::Signature::Variant;
 }
 
-impl ::std::convert::From<PickVariant> for ::zbus::zvariant::OwnedValue {
+impl ::std::convert::From<PickVariant> for ::zbus::OwnedVariant {
     fn from(v: PickVariant) -> Self {
         match v {
 
-            PickVariant::Set0(x) => Self::try_from(::zbus::zvariant::Value::from(x)).expect("variant member converts"),
+            PickVariant::Set0(x) => Self::try_from(::zbus::Variant::from(x)).expect("variant member converts"),
 
-            PickVariant::String(x) => Self::try_from(::zbus::zvariant::Value::from(x)).expect("variant member converts"),
+            PickVariant::String(x) => Self::try_from(::zbus::Variant::from(x)).expect("variant member converts"),
 
         }
     }
 }
 
-impl<'a> ::std::convert::From<PickVariant> for ::zbus::zvariant::Value<'a> {
+impl<'a> ::std::convert::From<PickVariant> for ::zbus::Variant<'a> {
     fn from(v: PickVariant) -> Self {
         match v {
 
@@ -360,46 +356,45 @@ impl<'a> ::std::convert::From<PickVariant> for ::zbus::zvariant::Value<'a> {
 
 impl ::serde::Serialize for PickVariant {
     fn serialize<S: ::serde::Serializer>(&self, s: S) -> ::std::result::Result<S::Ok, S::Error> {
-        <::zbus::zvariant::OwnedValue as ::serde::Serialize>::serialize(&::zbus::zvariant::OwnedValue::from(self.clone()), s)
+        <::zbus::OwnedVariant as ::serde::Serialize>::serialize(&::zbus::OwnedVariant::from(self.clone()), s)
     }
 }
 
 impl<'de> ::serde::Deserialize<'de> for PickVariant {
     fn deserialize<D: ::serde::Deserializer<'de>>(d: D) -> ::std::result::Result<Self, D::Error> {
-        let v = <::zbus::zvariant::OwnedValue as ::serde::Deserialize>::deserialize(d)?;
-        <Self as ::std::convert::TryFrom<::zbus::zvariant::OwnedValue>>::try_from(v).map_err(::serde::de::Error::custom)
+        let v = <::zbus::OwnedVariant as ::serde::Deserialize>::deserialize(d)?;
+        <Self as ::std::convert::TryFrom<::zbus::OwnedVariant>>::try_from(v).map_err(::serde::de::Error::custom)
     }
 }
 
-impl ::std::convert::TryFrom<::zbus::zvariant::OwnedValue> for PickVariant {
-    type Error = ::zbus::zvariant::Error;
-    fn try_from(v: ::zbus::zvariant::OwnedValue) -> ::std::result::Result<Self, ::zbus::zvariant::Error> {
+impl ::std::convert::TryFrom<::zbus::OwnedVariant> for PickVariant {
+    type Error = ::zbus::Error;
+    fn try_from(v: ::zbus::OwnedVariant) -> ::std::result::Result<Self, ::zbus::Error> {
 
-        if let ::std::result::Result::Ok(x) = <::std::vec::Vec<Kind> as ::std::convert::TryFrom<::zbus::zvariant::OwnedValue>>::try_from(v.clone()) { return ::std::result::Result::Ok(PickVariant::Set0(x)); }
+        if let ::std::result::Result::Ok(x) = <::std::vec::Vec<Kind> as ::std::convert::TryFrom<::zbus::OwnedVariant>>::try_from(v.clone()) { return ::std::result::Result::Ok(PickVariant::Set0(x)); }
 
-        if let ::std::result::Result::Ok(x) = <::std::string::String as ::std::convert::TryFrom<::zbus::zvariant::OwnedValue>>::try_from(v.clone()) { return ::std::result::Result::Ok(PickVariant::String(x)); }
-
-
-        ::std::result::Result::Err(::zbus::zvariant::Error::IncorrectType)
-
-    }
-}
-
-impl<'a> ::std::convert::TryFrom<::zbus::zvariant::Value<'a>> for PickVariant {
-    type Error = ::zbus::zvariant::Error;
-    fn try_from(v: ::zbus::zvariant::Value<'a>) -> ::std::result::Result<Self, ::zbus::zvariant::Error> {
-
-        if let ::std::result::Result::Ok(x) = <::std::vec::Vec<Kind> as ::std::convert::TryFrom<::zbus::zvariant::Value<'_>>>::try_from(v.clone()) { return ::std::result::Result::Ok(PickVariant::Set0(x)); }
-
-        if let ::std::result::Result::Ok(x) = <::std::string::String as ::std::convert::TryFrom<::zbus::zvariant::Value<'_>>>::try_from(v.clone()) { return ::std::result::Result::Ok(PickVariant::String(x)); }
+        if let ::std::result::Result::Ok(x) = <::std::string::String as ::std::convert::TryFrom<::zbus::OwnedVariant>>::try_from(v.clone()) { return ::std::result::Result::Ok(PickVariant::String(x)); }
 
 
-        ::std::result::Result::Err(::zbus::zvariant::Error::IncorrectType)
+        ::std::result::Result::Err(::zbus::Error::IncorrectType)
 
     }
 }
-/// Named argument struct for a wide method: too many parameters for a tuple.
-#[derive(Debug, Clone, PartialEq, ::serde::Serialize, ::serde::Deserialize, ::zbus::zvariant::Type)]
+
+impl<'a> ::std::convert::TryFrom<::zbus::Variant<'a>> for PickVariant {
+    type Error = ::zbus::Error;
+    fn try_from(v: ::zbus::Variant<'a>) -> ::std::result::Result<Self, ::zbus::Error> {
+
+        if let ::std::result::Result::Ok(x) = <::std::vec::Vec<Kind> as ::std::convert::TryFrom<::zbus::Variant<'_>>>::try_from(v.clone()) { return ::std::result::Result::Ok(PickVariant::Set0(x)); }
+
+        if let ::std::result::Result::Ok(x) = <::std::string::String as ::std::convert::TryFrom<::zbus::Variant<'_>>>::try_from(v.clone()) { return ::std::result::Result::Ok(PickVariant::String(x)); }
+
+
+        ::std::result::Result::Err(::zbus::Error::IncorrectType)
+
+    }
+}/// Named argument struct for a wide method: too many parameters for a tuple.
+#[derive(Debug, Clone, PartialEq, ::serde::Serialize, ::serde::Deserialize, ::zbus::Type)]
 pub struct WideSumArgs {
 
     pub v00: u32,
@@ -436,8 +431,7 @@ pub struct WideSumArgs {
 
     pub v16: u32,
 
-}
-pub const DEFAULT_FLAG: bool = true;
+}pub const DEFAULT_FLAG: bool = true;
 
 pub const DEFAULT_COUNTER: u32 = 42;
 
@@ -476,9 +470,9 @@ pub struct AllTypesProperties {
 
     pub label: ::std::string::String,
 
-    pub path: ::zbus::zvariant::OwnedObjectPath,
+    pub path: ::zbus::OwnedObjectPath,
 
-    pub sig: ::zbus::zvariant::Signature,
+    pub sig: ::zbus::Signature,
 
     pub numbers: ::std::vec::Vec<u32>,
 
@@ -504,120 +498,119 @@ pub struct AllTypesProperties {
 
 }
 
-impl ::std::convert::TryFrom<::std::collections::HashMap<::std::string::String, ::zbus::zvariant::OwnedValue>> for AllTypesProperties {
-    type Error = ::zbus::zvariant::Error;
-    fn try_from(map: ::std::collections::HashMap<::std::string::String, ::zbus::zvariant::OwnedValue>) -> ::std::result::Result<Self, Self::Error> {
+impl ::std::convert::TryFrom<::std::collections::HashMap<::std::string::String, ::zbus::OwnedVariant>> for AllTypesProperties {
+    type Error = ::zbus::Error;
+    fn try_from(map: ::std::collections::HashMap<::std::string::String, ::zbus::OwnedVariant>) -> ::std::result::Result<Self, Self::Error> {
         Ok(Self {
 
             flag: match map.get("Flag") {
-                Some(v) => <bool as ::std::convert::TryFrom<::zbus::zvariant::OwnedValue>>::try_from(v.clone()).map_err(|e| ::zbus::zvariant::Error::Message(::std::format!("property 'Flag': {e}")))?,
+                Some(v) => <bool as ::std::convert::TryFrom<::zbus::OwnedVariant>>::try_from(v.clone()).map_err(|e| ::zbus::Error::Failure(::std::format!("property 'Flag': {e}")))?,
                 None => DEFAULT_FLAG,
             },
 
             counter: match map.get("Counter") {
-                Some(v) => <u32 as ::std::convert::TryFrom<::zbus::zvariant::OwnedValue>>::try_from(v.clone()).map_err(|e| ::zbus::zvariant::Error::Message(::std::format!("property 'Counter': {e}")))?,
+                Some(v) => <u32 as ::std::convert::TryFrom<::zbus::OwnedVariant>>::try_from(v.clone()).map_err(|e| ::zbus::Error::Failure(::std::format!("property 'Counter': {e}")))?,
                 None => DEFAULT_COUNTER,
             },
 
             big: match map.get("Big") {
-                Some(v) => <u64 as ::std::convert::TryFrom<::zbus::zvariant::OwnedValue>>::try_from(v.clone()).map_err(|e| ::zbus::zvariant::Error::Message(::std::format!("property 'Big': {e}")))?,
+                Some(v) => <u64 as ::std::convert::TryFrom<::zbus::OwnedVariant>>::try_from(v.clone()).map_err(|e| ::zbus::Error::Failure(::std::format!("property 'Big': {e}")))?,
                 None => DEFAULT_BIG,
             },
 
             small: match map.get("Small") {
-                Some(v) => <i16 as ::std::convert::TryFrom<::zbus::zvariant::OwnedValue>>::try_from(v.clone()).map_err(|e| ::zbus::zvariant::Error::Message(::std::format!("property 'Small': {e}")))?,
+                Some(v) => <i16 as ::std::convert::TryFrom<::zbus::OwnedVariant>>::try_from(v.clone()).map_err(|e| ::zbus::Error::Failure(::std::format!("property 'Small': {e}")))?,
                 None => DEFAULT_SMALL,
             },
 
             floor: match map.get("Floor") {
-                Some(v) => <i32 as ::std::convert::TryFrom<::zbus::zvariant::OwnedValue>>::try_from(v.clone()).map_err(|e| ::zbus::zvariant::Error::Message(::std::format!("property 'Floor': {e}")))?,
+                Some(v) => <i32 as ::std::convert::TryFrom<::zbus::OwnedVariant>>::try_from(v.clone()).map_err(|e| ::zbus::Error::Failure(::std::format!("property 'Floor': {e}")))?,
                 None => DEFAULT_FLOOR,
             },
 
             ratio: match map.get("Ratio") {
-                Some(v) => <f64 as ::std::convert::TryFrom<::zbus::zvariant::OwnedValue>>::try_from(v.clone()).map_err(|e| ::zbus::zvariant::Error::Message(::std::format!("property 'Ratio': {e}")))?,
+                Some(v) => <f64 as ::std::convert::TryFrom<::zbus::OwnedVariant>>::try_from(v.clone()).map_err(|e| ::zbus::Error::Failure(::std::format!("property 'Ratio': {e}")))?,
                 None => DEFAULT_RATIO,
             },
 
             limit: match map.get("Limit") {
-                Some(v) => <f64 as ::std::convert::TryFrom<::zbus::zvariant::OwnedValue>>::try_from(v.clone()).map_err(|e| ::zbus::zvariant::Error::Message(::std::format!("property 'Limit': {e}")))?,
+                Some(v) => <f64 as ::std::convert::TryFrom<::zbus::OwnedVariant>>::try_from(v.clone()).map_err(|e| ::zbus::Error::Failure(::std::format!("property 'Limit': {e}")))?,
                 None => DEFAULT_LIMIT,
             },
 
             label: match map.get("Label") {
-                Some(v) => <::std::string::String as ::std::convert::TryFrom<::zbus::zvariant::OwnedValue>>::try_from(v.clone()).map_err(|e| ::zbus::zvariant::Error::Message(::std::format!("property 'Label': {e}")))?,
+                Some(v) => <::std::string::String as ::std::convert::TryFrom<::zbus::OwnedVariant>>::try_from(v.clone()).map_err(|e| ::zbus::Error::Failure(::std::format!("property 'Label': {e}")))?,
                 None => DEFAULT_LABEL.to_owned(),
             },
 
             path: match map.get("Path") {
-                Some(v) => <::zbus::zvariant::OwnedObjectPath as ::std::convert::TryFrom<::zbus::zvariant::OwnedValue>>::try_from(v.clone()).map_err(|e| ::zbus::zvariant::Error::Message(::std::format!("property 'Path': {e}")))?,
-                None => match ::zbus::zvariant::OwnedObjectPath::try_from(DEFAULT_PATH) { Ok(v) => v, Err(_) => return ::std::result::Result::Err(::zbus::zvariant::Error::Message(::std::string::String::from("property 'Path': invalid default"))) },
+                Some(v) => <::zbus::OwnedObjectPath as ::std::convert::TryFrom<::zbus::OwnedVariant>>::try_from(v.clone()).map_err(|e| ::zbus::Error::Failure(::std::format!("property 'Path': {e}")))?,
+                None => match ::zbus::OwnedObjectPath::try_from(DEFAULT_PATH) { Ok(v) => v, Err(_) => return ::std::result::Result::Err(::zbus::Error::Failure(::std::string::String::from("property 'Path': invalid default"))) },
             },
 
             sig: match map.get("Sig") {
-                Some(v) => <::zbus::zvariant::Signature as ::std::convert::TryFrom<::zbus::zvariant::OwnedValue>>::try_from(v.clone()).map_err(|e| ::zbus::zvariant::Error::Message(::std::format!("property 'Sig': {e}")))?,
-                None => return ::std::result::Result::Err(::zbus::zvariant::Error::Message(::std::string::String::from("property 'Sig': missing"))),
+                Some(v) => <::zbus::Signature as ::std::convert::TryFrom<::zbus::OwnedVariant>>::try_from(v.clone()).map_err(|e| ::zbus::Error::Failure(::std::format!("property 'Sig': {e}")))?,
+                None => return ::std::result::Result::Err(::zbus::Error::Failure(::std::string::String::from("property 'Sig': missing"))),
             },
 
             numbers: match map.get("Numbers") {
-                Some(v) => <::std::vec::Vec<u32> as ::std::convert::TryFrom<::zbus::zvariant::OwnedValue>>::try_from(v.clone()).map_err(|e| ::zbus::zvariant::Error::Message(::std::format!("property 'Numbers': {e}")))?,
-                None => return ::std::result::Result::Err(::zbus::zvariant::Error::Message(::std::string::String::from("property 'Numbers': missing"))),
+                Some(v) => <::std::vec::Vec<u32> as ::std::convert::TryFrom<::zbus::OwnedVariant>>::try_from(v.clone()).map_err(|e| ::zbus::Error::Failure(::std::format!("property 'Numbers': {e}")))?,
+                None => return ::std::result::Result::Err(::zbus::Error::Failure(::std::string::String::from("property 'Numbers': missing"))),
             },
 
             unique: match map.get("Unique") {
-                Some(v) => <::std::vec::Vec<::std::string::String> as ::std::convert::TryFrom<::zbus::zvariant::OwnedValue>>::try_from(v.clone()).map_err(|e| ::zbus::zvariant::Error::Message(::std::format!("property 'Unique': {e}")))?,
-                None => return ::std::result::Result::Err(::zbus::zvariant::Error::Message(::std::string::String::from("property 'Unique': missing"))),
+                Some(v) => <::std::vec::Vec<::std::string::String> as ::std::convert::TryFrom<::zbus::OwnedVariant>>::try_from(v.clone()).map_err(|e| ::zbus::Error::Failure(::std::format!("property 'Unique': {e}")))?,
+                None => return ::std::result::Result::Err(::zbus::Error::Failure(::std::string::String::from("property 'Unique': missing"))),
             },
 
             lookup: match map.get("Lookup") {
-                Some(v) => <::std::collections::HashMap<::std::string::String, u64> as ::std::convert::TryFrom<::zbus::zvariant::OwnedValue>>::try_from(v.clone()).map_err(|e| ::zbus::zvariant::Error::Message(::std::format!("property 'Lookup': {e}")))?,
-                None => return ::std::result::Result::Err(::zbus::zvariant::Error::Message(::std::string::String::from("property 'Lookup': missing"))),
+                Some(v) => <::std::collections::HashMap<::std::string::String, u64> as ::std::convert::TryFrom<::zbus::OwnedVariant>>::try_from(v.clone()).map_err(|e| ::zbus::Error::Failure(::std::format!("property 'Lookup': {e}")))?,
+                None => return ::std::result::Result::Err(::zbus::Error::Failure(::std::string::String::from("property 'Lookup': missing"))),
             },
 
             pair: match map.get("Pair") {
-                Some(v) => <(i32, ::std::string::String) as ::std::convert::TryFrom<::zbus::zvariant::OwnedValue>>::try_from(v.clone()).map_err(|e| ::zbus::zvariant::Error::Message(::std::format!("property 'Pair': {e}")))?,
-                None => return ::std::result::Result::Err(::zbus::zvariant::Error::Message(::std::string::String::from("property 'Pair': missing"))),
+                Some(v) => <(i32, ::std::string::String) as ::std::convert::TryFrom<::zbus::OwnedVariant>>::try_from(v.clone()).map_err(|e| ::zbus::Error::Failure(::std::format!("property 'Pair': {e}")))?,
+                None => return ::std::result::Result::Err(::zbus::Error::Failure(::std::string::String::from("property 'Pair': missing"))),
             },
 
             choice: match map.get("Choice") {
-                Some(v) => <ChoiceVariant as ::std::convert::TryFrom<::zbus::zvariant::OwnedValue>>::try_from(v.clone()).map_err(|e| ::zbus::zvariant::Error::Message(::std::format!("property 'Choice': {e}")))?,
-                None => return ::std::result::Result::Err(::zbus::zvariant::Error::Message(::std::string::String::from("property 'Choice': missing"))),
+                Some(v) => <ChoiceVariant as ::std::convert::TryFrom<::zbus::OwnedVariant>>::try_from(v.clone()).map_err(|e| ::zbus::Error::Failure(::std::format!("property 'Choice': {e}")))?,
+                None => return ::std::result::Result::Err(::zbus::Error::Failure(::std::string::String::from("property 'Choice': missing"))),
             },
 
             mode: match map.get("Mode") {
-                Some(v) => <ModeVariant as ::std::convert::TryFrom<::zbus::zvariant::OwnedValue>>::try_from(v.clone()).map_err(|e| ::zbus::zvariant::Error::Message(::std::format!("property 'Mode': {e}")))?,
-                None => return ::std::result::Result::Err(::zbus::zvariant::Error::Message(::std::string::String::from("property 'Mode': missing"))),
+                Some(v) => <ModeVariant as ::std::convert::TryFrom<::zbus::OwnedVariant>>::try_from(v.clone()).map_err(|e| ::zbus::Error::Failure(::std::format!("property 'Mode': {e}")))?,
+                None => return ::std::result::Result::Err(::zbus::Error::Failure(::std::string::String::from("property 'Mode': missing"))),
             },
 
             pick: match map.get("Pick") {
-                Some(v) => <PickVariant as ::std::convert::TryFrom<::zbus::zvariant::OwnedValue>>::try_from(v.clone()).map_err(|e| ::zbus::zvariant::Error::Message(::std::format!("property 'Pick': {e}")))?,
-                None => return ::std::result::Result::Err(::zbus::zvariant::Error::Message(::std::string::String::from("property 'Pick': missing"))),
+                Some(v) => <PickVariant as ::std::convert::TryFrom<::zbus::OwnedVariant>>::try_from(v.clone()).map_err(|e| ::zbus::Error::Failure(::std::format!("property 'Pick': {e}")))?,
+                None => return ::std::result::Result::Err(::zbus::Error::Failure(::std::string::String::from("property 'Pick': missing"))),
             },
 
             kind_prop: match map.get("KindProp") {
-                Some(v) => <Kind as ::std::convert::TryFrom<::zbus::zvariant::OwnedValue>>::try_from(v.clone()).map_err(|e| ::zbus::zvariant::Error::Message(::std::format!("property 'KindProp': {e}")))?,
+                Some(v) => <Kind as ::std::convert::TryFrom<::zbus::OwnedVariant>>::try_from(v.clone()).map_err(|e| ::zbus::Error::Failure(::std::format!("property 'KindProp': {e}")))?,
                 None => DEFAULT_KIND_PROP,
             },
 
             read_only_prop: match map.get("ReadOnlyProp") {
-                Some(v) => <u32 as ::std::convert::TryFrom<::zbus::zvariant::OwnedValue>>::try_from(v.clone()).map_err(|e| ::zbus::zvariant::Error::Message(::std::format!("property 'ReadOnlyProp': {e}")))?,
-                None => return ::std::result::Result::Err(::zbus::zvariant::Error::Message(::std::string::String::from("property 'ReadOnlyProp': missing"))),
+                Some(v) => <u32 as ::std::convert::TryFrom<::zbus::OwnedVariant>>::try_from(v.clone()).map_err(|e| ::zbus::Error::Failure(::std::format!("property 'ReadOnlyProp': {e}")))?,
+                None => return ::std::result::Result::Err(::zbus::Error::Failure(::std::string::String::from("property 'ReadOnlyProp': missing"))),
             },
 
             const_prop: match map.get("ConstProp") {
-                Some(v) => <::std::string::String as ::std::convert::TryFrom<::zbus::zvariant::OwnedValue>>::try_from(v.clone()).map_err(|e| ::zbus::zvariant::Error::Message(::std::format!("property 'ConstProp': {e}")))?,
-                None => return ::std::result::Result::Err(::zbus::zvariant::Error::Message(::std::string::String::from("property 'ConstProp': missing"))),
+                Some(v) => <::std::string::String as ::std::convert::TryFrom<::zbus::OwnedVariant>>::try_from(v.clone()).map_err(|e| ::zbus::Error::Failure(::std::format!("property 'ConstProp': {e}")))?,
+                None => return ::std::result::Result::Err(::zbus::Error::Failure(::std::string::String::from("property 'ConstProp': missing"))),
             },
 
             stale_prop: match map.get("StaleProp") {
-                Some(v) => <u32 as ::std::convert::TryFrom<::zbus::zvariant::OwnedValue>>::try_from(v.clone()).map_err(|e| ::zbus::zvariant::Error::Message(::std::format!("property 'StaleProp': {e}")))?,
-                None => return ::std::result::Result::Err(::zbus::zvariant::Error::Message(::std::string::String::from("property 'StaleProp': missing"))),
+                Some(v) => <u32 as ::std::convert::TryFrom<::zbus::OwnedVariant>>::try_from(v.clone()).map_err(|e| ::zbus::Error::Failure(::std::format!("property 'StaleProp': {e}")))?,
+                None => return ::std::result::Result::Err(::zbus::Error::Failure(::std::string::String::from("property 'StaleProp': missing"))),
             },
 
         })
     }
-}
-pub const PATH_NAMESPACE_PATH: &str = "/com/example/all";
+}pub const PATH_NAMESPACE_PATH: &str = "/com/example/all";
 
 pub const PATH_NAMESPACE_PATH_ITEM: &str = "item";
 
@@ -695,17 +688,17 @@ pub trait AllTypesProxy {
 
 
     #[zbus(name = "Path", property)]
-    fn path(&self) -> ::zbus::Result<::zbus::zvariant::OwnedObjectPath>;
+    fn path(&self) -> ::zbus::Result<::zbus::OwnedObjectPath>;
 
     #[zbus(name = "Path", property)]
-    fn set_path(&self, value: ::zbus::zvariant::OwnedObjectPath) -> ::zbus::Result<()>;
+    fn set_path(&self, value: ::zbus::OwnedObjectPath) -> ::zbus::Result<()>;
 
 
     #[zbus(name = "Sig", property)]
-    fn sig(&self) -> ::zbus::Result<::zbus::zvariant::Signature>;
+    fn sig(&self) -> ::zbus::Result<::zbus::Signature>;
 
     #[zbus(name = "Sig", property)]
-    fn set_sig(&self, value: ::zbus::zvariant::Signature) -> ::zbus::Result<()>;
+    fn set_sig(&self, value: ::zbus::Signature) -> ::zbus::Result<()>;
 
 
     #[zbus(name = "Numbers", property)]
@@ -844,13 +837,13 @@ impl AllTypesProxyExt for AllTypesProxyProxy<'_> {
     async fn properties(&self) -> ::zbus::Result<AllTypesProperties> {
         let inner = self.inner();
         let map = ::zbus::fdo::PropertiesProxy::builder(inner.connection())
-            .destination(inner.destination().to_owned())?
-            .path(inner.path().to_owned())?
+            .destination(inner.destination().to_owned())
+            .path(inner.path().to_owned())
             .build()
             .await?
             .get_all(inner.interface().clone())
             .await?;
-        AllTypesProperties::try_from(map).map_err(::zbus::Error::from)
+        AllTypesProperties::try_from(map)
     }
 }
 
@@ -922,12 +915,12 @@ impl AllTypesServer {
     }
 
     #[zbus(name = "Path", property)]
-    async fn path(&self) -> ::zbus::fdo::Result<::zbus::zvariant::OwnedObjectPath> {
+    async fn path(&self) -> ::zbus::fdo::Result<::zbus::OwnedObjectPath> {
         Err(::zbus::fdo::Error::UnknownProperty("Path".into()))
     }
 
     #[zbus(name = "Sig", property)]
-    async fn sig(&self) -> ::zbus::fdo::Result<::zbus::zvariant::Signature> {
+    async fn sig(&self) -> ::zbus::fdo::Result<::zbus::Signature> {
         Err(::zbus::fdo::Error::UnknownProperty("Sig".into()))
     }
 
@@ -1028,12 +1021,12 @@ impl AllTypesServer {
     }
 
     #[zbus(name = "Path", property)]
-    async fn set_path(&self, _value: ::zbus::zvariant::OwnedObjectPath) -> ::zbus::fdo::Result<()> {
+    async fn set_path(&self, _value: ::zbus::OwnedObjectPath) -> ::zbus::fdo::Result<()> {
         Err(::zbus::fdo::Error::PropertyReadOnly("ReadOnly".into()))
     }
 
     #[zbus(name = "Sig", property)]
-    async fn set_sig(&self, _value: ::zbus::zvariant::Signature) -> ::zbus::fdo::Result<()> {
+    async fn set_sig(&self, _value: ::zbus::Signature) -> ::zbus::fdo::Result<()> {
         Err(::zbus::fdo::Error::PropertyReadOnly("ReadOnly".into()))
     }
 

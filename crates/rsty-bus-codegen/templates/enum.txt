@@ -24,42 +24,42 @@ impl {{ ty }} {
     }
 }
 
-impl ::zbus::zvariant::Type for {{ ty }} {
-    const SIGNATURE: &'static ::zbus::zvariant::Signature = &::zbus::zvariant::Signature::Str;
+impl ::zbus::Type for {{ ty }} {
+    const SIGNATURE: &'static ::zbus::Signature = &::zbus::Signature::Str;
 }
 
-impl ::zbus::zvariant::Basic for {{ ty }} {
+impl ::zbus::Basic for {{ ty }} {
     const SIGNATURE_CHAR: char = 's';
     const SIGNATURE_STR: &'static str = "s";
 }
 
-impl<'a> ::std::convert::TryFrom<::zbus::zvariant::Value<'a>> for {{ ty }} {
-    type Error = ::zbus::zvariant::Error;
-    fn try_from(v: ::zbus::zvariant::Value<'a>) -> ::std::result::Result<Self, ::zbus::zvariant::Error> {
+impl<'a> ::std::convert::TryFrom<::zbus::Variant<'a>> for {{ ty }} {
+    type Error = ::zbus::Error;
+    fn try_from(v: ::zbus::Variant<'a>) -> ::std::result::Result<Self, ::zbus::Error> {
         match v {
-            ::zbus::zvariant::Value::Str(s) => Self::from_str(&s).ok_or(::zbus::zvariant::Error::IncorrectType),
-            _ => Err(::zbus::zvariant::Error::IncorrectType),
+            ::zbus::Variant::Str(s) => Self::from_str(&s).ok_or(::zbus::Error::IncorrectType),
+            _ => Err(::zbus::Error::IncorrectType),
         }
     }
 }
 
-impl ::std::convert::TryFrom<::zbus::zvariant::OwnedValue> for {{ ty }} {
-    type Error = ::zbus::zvariant::Error;
-    fn try_from(v: ::zbus::zvariant::OwnedValue) -> ::std::result::Result<Self, ::zbus::zvariant::Error> {
-        let ve: ::zbus::zvariant::Value<'_> = v.into();
-        <Self as ::std::convert::TryFrom<::zbus::zvariant::Value<'_>>>::try_from(ve)
+impl ::std::convert::TryFrom<::zbus::OwnedVariant> for {{ ty }} {
+    type Error = ::zbus::Error;
+    fn try_from(v: ::zbus::OwnedVariant) -> ::std::result::Result<Self, ::zbus::Error> {
+        let ve: ::zbus::Variant<'_> = v.into();
+        <Self as ::std::convert::TryFrom<::zbus::Variant<'_>>>::try_from(ve)
     }
 }
 
-impl<'a> ::std::convert::From<{{ ty }}> for ::zbus::zvariant::Value<'a> {
+impl<'a> ::std::convert::From<{{ ty }}> for ::zbus::Variant<'a> {
     fn from(v: {{ ty }}) -> Self {
         Self::from(v.as_str().to_owned())
     }
 }
 
-impl ::std::convert::From<{{ ty }}> for ::zbus::zvariant::OwnedValue {
+impl ::std::convert::From<{{ ty }}> for ::zbus::OwnedVariant {
     fn from(v: {{ ty }}) -> Self {
-        Self::try_from(::zbus::zvariant::Value::from(v)).expect("string converts")
+        Self::try_from(::zbus::Variant::from(v)).expect("string converts")
     }
 }
 
@@ -75,4 +75,3 @@ impl<'de> ::serde::Deserialize<'de> for {{ ty }} {
         Self::from_str(&s).ok_or_else(|| ::serde::de::Error::custom("invalid enum string"))
     }
 }
-

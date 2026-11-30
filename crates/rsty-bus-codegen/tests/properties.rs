@@ -77,12 +77,12 @@ impl LiveAllTypes {
         Ok("hi".to_string())
     }
     #[zbus(property)]
-    async fn path(&self) -> zbus::fdo::Result<zbus::zvariant::OwnedObjectPath> {
-        Ok(zbus::zvariant::OwnedObjectPath::try_from(alltypes::PATH_NAMESPACE_PATH).unwrap())
+    async fn path(&self) -> zbus::fdo::Result<zbus::OwnedObjectPath> {
+        Ok(zbus::OwnedObjectPath::try_from(alltypes::PATH_NAMESPACE_PATH).unwrap())
     }
     #[zbus(property)]
-    async fn sig(&self) -> zbus::fdo::Result<zbus::zvariant::Signature> {
-        Ok(zbus::zvariant::Signature::try_from("a{sv}").unwrap())
+    async fn sig(&self) -> zbus::fdo::Result<zbus::Signature> {
+        Ok(zbus::Signature::try_from("a{sv}").unwrap())
     }
     #[zbus(property)]
     async fn numbers(&self) -> zbus::fdo::Result<Vec<u32>> {
@@ -139,8 +139,6 @@ impl LiveAllTypes {
 #[test]
 fn properties_single_round_trip() {
     let (p0, p1) = std::os::unix::net::UnixStream::pair().unwrap();
-    p0.set_nonblocking(true).unwrap();
-    p1.set_nonblocking(true).unwrap();
     let (ready_tx, ready_rx) = std::sync::mpsc::channel::<()>();
     let (shutdown_tx, shutdown_rx) = tokio::sync::oneshot::channel::<()>();
     let (pinged_tx, pinged_rx) = tokio::sync::oneshot::channel::<()>();
@@ -151,11 +149,9 @@ fn properties_single_round_trip() {
             .build()
             .unwrap()
             .block_on(async move {
-                let p0 = tokio::net::UnixStream::from_std(p0).unwrap();
                 let guid = zbus::Guid::generate();
                 let conn = zbus::connection::Builder::unix_stream(p0)
                     .server(guid)
-                    .unwrap()
                     .p2p()
                     .serve_at(
                         alltypes::PATH_NAMESPACE_PATH,
@@ -163,7 +159,6 @@ fn properties_single_round_trip() {
                             pinged: std::sync::Mutex::new(Some(pinged_tx)),
                         },
                     )
-                    .unwrap()
                     .build()
                     .await
                     .unwrap();
@@ -179,7 +174,6 @@ fn properties_single_round_trip() {
             .build()
             .unwrap()
             .block_on(async move {
-                let p1 = tokio::net::UnixStream::from_std(p1).unwrap();
                 let conn = zbus::connection::Builder::unix_stream(p1)
                     .p2p()
                     .build()
@@ -189,9 +183,7 @@ fn properties_single_round_trip() {
 
                 let proxy = AllTypesProxyProxy::builder(&conn)
                     .destination(alltypes::SERVICE_NAME)
-                    .unwrap()
                     .path(alltypes::PATH_NAMESPACE_PATH)
-                    .unwrap()
                     .build()
                     .await
                     .unwrap();

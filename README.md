@@ -1,6 +1,6 @@
 # rsty-bus
 
-Tokio-based async Rust generator for OpenBMC D-Bus interfaces, using `zbus` 5.
+Tokio-based async Rust generator for OpenBMC D-Bus interfaces, using `zbus` 6.
 A Rust replacement for the async (`client` + `aserver`) outputs of `sdbus++`
 from `sdbusplus`, driven by the same `phosphor-dbus-interfaces` YAML files.
 
@@ -30,16 +30,16 @@ cargo run -p rsty-bus-codegen -- crate --rootdir ../phosphor-dbus-interfaces/yam
 | YAML | Rust |
 |---|---|
 | `byte`, `boolean`, `int16`..`uint64` | `u8`, `bool`, `i16`..`u64` |
-| `size`, `ssize` | `u64`, `i64` (`zvariant` lacks `usize` conversions) |
+| `size`, `ssize` | `u64`, `i64` (`zbus` lacks `usize` conversions) |
 | `double` | `f64` |
 | `string` | `String` |
-| `object_path`, `signature` | `OwnedObjectPath`, `zbus::zvariant::Signature` |
+| `object_path`, `signature` | `OwnedObjectPath`, `zbus::Signature` |
 | `unixfd` | `Fd<'_>` (params), `OwnedFd` (props/returns), open in variants |
 | `array[T]`, `set[T]` | `Vec<T>` |
 | `dict[K,V]` | `HashMap<K, V>` |
 | `struct[..]` | tuple |
 | `enum[..]` | generated enum, D-Bus string `"iface.Enum.Value"`, `Basic` (`'s'`) |
-| top-level `variant[..]` | generated closed enum; nested stays `OwnedValue` |
+| top-level `variant[..]` | generated closed enum; nested stays `OwnedVariant` |
 
 Each interface also emits `PATH_*` / `SERVICE_*` string consts from its
 `paths`/`service_names` YAML (`PATH_NAMESPACE_PATH`,
@@ -65,7 +65,7 @@ cargo test -p rsty-bus-codegen --test e2e  # Calculator client/server on
 ## Batched properties
 
 Each interface also generates a `<Iface>Properties` struct plus
-`TryFrom<HashMap<String, OwnedValue>>` (missing keys fall back to YAML
+`TryFrom<HashMap<String, OwnedVariant>>` (missing keys fall back to YAML
 defaults, wrong types error), and a `<Iface>ProxyExt::properties()` method
 that fetches everything in one `GetAll` round trip instead of N per-property
 calls. For `GetManagedObjects` fan-out, `rsty_bus::unpack_interface` maps one

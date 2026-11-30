@@ -3,7 +3,7 @@ use anyhow::Result;
 
 /// Maximum tuple arity representable on the wire.
 ///
-/// Both `serde` and `zvariant` only implement their serialization traits for
+/// Both `serde` and `zbus` only implement their serialization traits for
 /// tuples up to this size, so anything larger cannot be packed into a single
 /// D-Bus struct value.
 pub(crate) const MAX_TUPLE_ARITY: usize = 16;
@@ -34,10 +34,10 @@ fn render(t: &DbusType, iface: &str, variant_hint: Option<&str>, ordered: bool) 
         DbusType::Ssize => "i64".into(),
         DbusType::Double if ordered => "::rsty_bus::OrderedDouble".into(),
         DbusType::Double => "f64".into(),
-        DbusType::UnixFd => "::zbus::zvariant::OwnedFd".into(),
+        DbusType::UnixFd => "::zbus::OwnedFd".into(),
         DbusType::String => "::std::string::String".into(),
-        DbusType::ObjectPath => "::zbus::zvariant::OwnedObjectPath".into(),
-        DbusType::Signature => "::zbus::zvariant::Signature".into(),
+        DbusType::ObjectPath => "::zbus::OwnedObjectPath".into(),
+        DbusType::Signature => "::zbus::Signature".into(),
         DbusType::Array(inner) => {
             format!("::std::vec::Vec<{}>", render(inner, iface, None, false)?)
         }
@@ -70,7 +70,7 @@ fn render(t: &DbusType, iface: &str, variant_hint: Option<&str>, ordered: bool) 
         }
         DbusType::Variant(_items) => match variant_hint {
             Some(hint) => hint.to_upper_camel_case(),
-            None => "::zbus::zvariant::OwnedValue".into(),
+            None => "::zbus::OwnedVariant".into(),
         },
         DbusType::Enum(path) => enum_rust_type(path, iface),
     })
@@ -105,7 +105,7 @@ pub fn safe_enum_name(camel: &str) -> String {
 pub fn rust_param_type(type_name: &str, iface: &str, variant_hint: Option<&str>) -> Result<String> {
     let t = parse(type_name)?;
     if matches!(t, DbusType::UnixFd) {
-        return Ok("::zbus::zvariant::Fd<'_>".into());
+        return Ok("::zbus::Fd<'_>".into());
     }
     render(&t, iface, variant_hint, false)
 }
@@ -227,11 +227,11 @@ mod tests {
     fn fd_params_borrowed() {
         assert_eq!(
             rust_param_type("unixfd", "x.Y", None).unwrap(),
-            "::zbus::zvariant::Fd<'_>"
+            "::zbus::Fd<'_>"
         );
         assert_eq!(
             rust_type("unixfd", "x.Y", None, false).unwrap(),
-            "::zbus::zvariant::OwnedFd"
+            "::zbus::OwnedFd"
         );
     }
 
@@ -244,7 +244,7 @@ mod tests {
             false,
         )
         .unwrap();
-        assert!(t.contains("OwnedValue"));
+        assert!(t.contains("OwnedVariant"));
         assert!(!t.contains("FooVariant"));
     }
 }

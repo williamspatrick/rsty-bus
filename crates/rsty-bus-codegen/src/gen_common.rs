@@ -205,7 +205,7 @@ fn render_properties(dotted: &str, iface: &Interface) -> Result<String> {
             Some(_) if path_like(&t) => {
                 let name = default_const_name(&p.name);
                 format!(
-                    "match {ty}::try_from({name}) {{ Ok(v) => v, Err(_) => return ::std::result::Result::Err(::zbus::zvariant::Error::Message(::std::string::String::from(\"property '{}': invalid default\"))) }}",
+                    "match {ty}::try_from({name}) {{ Ok(v) => v, Err(_) => return ::std::result::Result::Err(::zbus::Error::Failure(::std::string::String::from(\"property '{}': invalid default\"))) }}",
                     p.name
                 )
             }
@@ -218,7 +218,7 @@ fn render_properties(dotted: &str, iface: &Interface) -> Result<String> {
                 }
             }
             None => format!(
-                "return ::std::result::Result::Err(::zbus::zvariant::Error::Message(::std::string::String::from(\"property '{}': missing\")))",
+                "return ::std::result::Result::Err(::zbus::Error::Failure(::std::string::String::from(\"property '{}': missing\")))",
                 p.name
             ),
         };
@@ -495,7 +495,7 @@ fn render_variant_enum(_iface: &str, name: &str, items: &[DbusType]) -> Result<S
         }
         let ty = if matches!(t, DbusType::UnixFd) {
             // Owned fds are neither Clone nor convertible; keep this member open.
-            "::zbus::zvariant::OwnedValue".to_string()
+            "::zbus::OwnedVariant".to_string()
         } else {
             rust_type(&dbus_type_to_yaml(t), _iface, None, false)?
         };
@@ -504,7 +504,7 @@ fn render_variant_enum(_iface: &str, name: &str, items: &[DbusType]) -> Result<S
     let mut closed: Vec<VariantCase> = Vec::new();
     let mut open_case = String::new();
     for c in &cases {
-        if c.ty == "::zbus::zvariant::OwnedValue" {
+        if c.ty == "::zbus::OwnedVariant" {
             // Infallible: only the first open member can be a fallthrough.
             if open_case.is_empty() {
                 open_case = c.case.clone();

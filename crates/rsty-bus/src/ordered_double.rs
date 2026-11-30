@@ -1,7 +1,7 @@
 use std::cmp::Ordering;
 
 use serde::{Deserialize, Serialize};
-use zvariant::{OwnedValue, Type, Value};
+use zbus::{OwnedVariant, Type, Variant};
 
 /// Total-order wrapper for `f64` for use in `BTreeSet`/`BTreeMap`.
 #[derive(Debug, Clone, Copy, Serialize, Deserialize)]
@@ -57,36 +57,36 @@ impl std::hash::Hash for OrderedDouble {
 }
 
 impl Type for OrderedDouble {
-    const SIGNATURE: &'static zvariant::Signature = &zvariant::Signature::F64;
+    const SIGNATURE: &'static zbus::Signature = &zbus::Signature::F64;
 }
 
-impl From<OrderedDouble> for Value<'_> {
+impl From<OrderedDouble> for Variant<'_> {
     fn from(v: OrderedDouble) -> Self {
-        Value::F64(v.0)
+        Variant::F64(v.0)
     }
 }
 
-impl<'v> TryFrom<Value<'v>> for OrderedDouble {
-    type Error = zvariant::Error;
-    fn try_from(v: Value<'v>) -> Result<Self, Self::Error> {
+impl<'v> TryFrom<Variant<'v>> for OrderedDouble {
+    type Error = zbus::Error;
+    fn try_from(v: Variant<'v>) -> Result<Self, Self::Error> {
         match v {
-            Value::F64(f) => Ok(Self(f)),
-            _ => Err(zvariant::Error::IncorrectType),
+            Variant::F64(f) => Ok(Self(f)),
+            _ => Err(zbus::Error::IncorrectType),
         }
     }
 }
 
-impl TryFrom<OwnedValue> for OrderedDouble {
-    type Error = zvariant::Error;
-    fn try_from(v: OwnedValue) -> Result<Self, Self::Error> {
-        let ve: Value<'_> = v.into();
+impl TryFrom<OwnedVariant> for OrderedDouble {
+    type Error = zbus::Error;
+    fn try_from(v: OwnedVariant) -> Result<Self, Self::Error> {
+        let ve: Variant<'_> = v.into();
         Self::try_from(ve)
     }
 }
 
-impl From<OrderedDouble> for OwnedValue {
+impl From<OrderedDouble> for OwnedVariant {
     fn from(v: OrderedDouble) -> Self {
-        OwnedValue::try_from(Value::F64(v.0)).expect("f64 converts to OwnedValue")
+        OwnedVariant::try_from(Variant::F64(v.0)).expect("f64 converts to OwnedVariant")
     }
 }
 
@@ -120,21 +120,21 @@ mod tests {
 
     #[test]
     fn roundtrip_value() {
-        let v = Value::F64(2.5);
+        let v = Variant::F64(2.5);
         let o = OrderedDouble::try_from(v).unwrap();
         assert_eq!(o.0, 2.5);
-        let back = Value::from(o);
-        assert_eq!(back, Value::F64(2.5));
+        let back = Variant::from(o);
+        assert_eq!(back, Variant::F64(2.5));
     }
 
     #[test]
     fn wrong_type_errors() {
-        let v = Value::Str("x".into());
+        let v = Variant::Str("x".into());
         assert!(OrderedDouble::try_from(v).is_err());
     }
 
     #[test]
     fn signature_is_f64() {
-        assert_eq!(OrderedDouble::SIGNATURE, &zvariant::Signature::F64);
+        assert_eq!(OrderedDouble::SIGNATURE, &zbus::Signature::F64);
     }
 }

@@ -17,22 +17,22 @@ Reference docs: `../sdbusplus/docs/yaml/interface.md`,
 
 ## 0. Decisions (locked, validated by `cargo check` on full output)
 
-- [x] `zbus` 5.x + `tokio` only (`zbus` with `feature = ["tokio"]`).
+- [x] `zbus` 6.x + `tokio` only (`zbus` with `feature = ["tokio"]`).
 - [x] Async-only scope: `client` (`interface.client.hpp.mako` -> `#[proxy]`)
       + `aserver` (`interface.aserver.hpp.mako` + `method/property/signal.aserver.*`
       -> `#[zbus::interface]`). Sync `server.{hpp,cpp}` out of scope.
 - [x] Strong type-safety: closed enums for top-level `variant[...]` (one Rust
-      enum per site); nested variants stay open (`OwnedValue`) since D-Bus
+      enum per site); nested variants stay open (`OwnedVariant`) since D-Bus
       containers cannot nest named types.
 - [x] Wire containers are `Vec` (`array`, `set`) and `HashMap` (`dict`):
       these are the only array/map types with the full
-      `TryFrom<OwnedValue>`/`From<Value>`/`Serialize` impls the `#[proxy]`
+      `TryFrom<OwnedVariant>`/`From<Variant>`/`Serialize` impls the `#[proxy]`
       macros require. Set-uniqueness is documented, not type-enforced.
       OrderedDouble remains as a runtime helper for app-level ordering.
 - [x] Unknown YAML types fail generation loudly instead of degrading to
-      `OwnedValue`; surrounding whitespace in type strings is tolerated.
+      `OwnedVariant`; surrounding whitespace in type strings is tolerated.
 - [x] Unknown method/property flags fail generation (sdbusplus raises).
-- [x] `size`/`ssize` -> `u64`/`i64`: `zvariant` lacks `Value` conversions for
+- [x] `size`/`ssize` -> `u64`/`i64`: `zbus` lacks `Variant` conversions for
       `usize`/`isize`.
 - [x] Errors AND events as `#[derive(zbus::DBusError)]` types
       (`*.errors.yaml` + `*.events.yaml`). Registry JSON stays with
@@ -89,22 +89,22 @@ Reference docs: `../sdbusplus/docs/yaml/interface.md`,
 ## 3. Rust type mapping (strongly-typed, async-compatible)
 
 Strong type-safety rule: every YAML type maps to one concrete Rust type;
-no `HashMap<String, Value>`-style generic property bags in public API
+no `HashMap<String, Variant>`-style generic property bags in public API
 except where D-Bus itself is untyped. Prefer generated enums/structs over
-`zvariant::Value`.
+`zbus::Variant`.
 
 - [x] Base map: `byte->u8`, `boolean->bool`, `int16->i16`, `uint16->u16`,
       `int32->i32`, `uint32->u32`, `int64->i64`, `uint64->u64`, `size->u64`,
       `ssize->i64`, `double->f64`, `string->String`,
-      `object_path->OwnedObjectPath`, `signature->zbus::zvariant::Signature`,
+      `object_path->OwnedObjectPath`, `signature->zbus::Signature`,
       `unixfd->OwnedFd` (returns/props), `unixfd->Fd<'_>` (params/signal args).
 - [x] Containers: `array->Vec`, `set->Vec`, `dict->HashMap`, `struct->tuple`
       (wire: D-Bus array/dict/struct). Tuples are capped at 16 elements
-      (serde/zvariant limit); wider methods use a generated `*Args` struct
+      (serde/zbus limit); wider methods use a generated `*Args` struct
       with a derived `Type` impl instead of tuple packing.
 - [x] Top-level `variant[...]` -> closed generated enum with `Type`
-      (`Variant` signature), `Serialize`/`Deserialize`, `From<Value>` /
-      `From<OwnedValue>`, `TryFrom<OwnedValue>` and `TryFrom<Value>`
+      (`Variant` signature), `Serialize`/`Deserialize`, `From<Variant>` /
+      `From<OwnedVariant>`, `TryFrom<OwnedVariant>` and `TryFrom<Variant>`
       (setters need the latter). Nested `variant` and `unixfd`-in-`variant`
       stay open (`OwnedValue` fallthrough). Duplicate member shapes
       disambiguated (`Int32`, `Int322`).
