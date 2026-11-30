@@ -33,7 +33,7 @@ cargo run -p rsty-bus-codegen -- crate --rootdir ../phosphor-dbus-interfaces/yam
 | `size`, `ssize` | `u64`, `i64` (`zvariant` lacks `usize` conversions) |
 | `double` | `f64` |
 | `string` | `String` |
-| `object_path`, `signature` | `OwnedObjectPath`, `OwnedSignature` |
+| `object_path`, `signature` | `OwnedObjectPath`, `zbus::zvariant::Signature` |
 | `unixfd` | `Fd<'_>` (params), `OwnedFd` (props/returns), open in variants |
 | `array[T]`, `set[T]` | `Vec<T>` |
 | `dict[K,V]` | `HashMap<K, V>` |

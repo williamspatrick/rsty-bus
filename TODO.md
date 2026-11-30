@@ -68,8 +68,6 @@ Reference docs: `../sdbusplus/docs/yaml/interface.md`,
       (parser + generators + `rsty-bus` CLI).
 - [x] `cargo fmt`, `clippy -D warnings`.
 - [ ] CI skeleton.
-- [ ] `README.md`: scope, non-goals, `zbus` version, example
-      (`xyz.openbmc_project.Sensor.Value`, `Software.Update`).
 
 ## 2. YAML parser (port of `tools/sdbusplus/*.py`)
 
@@ -84,7 +82,8 @@ Reference docs: `../sdbusplus/docs/yaml/interface.md`,
       Rust keyword fixup.
 - [x] `error.py` + `event.py` port (errors AND events as `DBusError` types;
       registry output skipped).
-- [ ] JSON Schema validation equivalent of `tools/sdbusplus/schemas/`.
+- [ ] JSON Schema validation equivalent of `tools/sdbusplus/schemas/`
+      (unknown YAML keys are currently ignored silently).
 - [x] Unit tests with fixtures from `../phosphor-dbus-interfaces/yaml/`.
 
 ## 3. Rust type mapping (strongly-typed, async-compatible)
@@ -97,7 +96,7 @@ except where D-Bus itself is untyped. Prefer generated enums/structs over
 - [x] Base map: `byte->u8`, `boolean->bool`, `int16->i16`, `uint16->u16`,
       `int32->i32`, `uint32->u32`, `int64->i64`, `uint64->u64`, `size->u64`,
       `ssize->i64`, `double->f64`, `string->String`,
-      `object_path->OwnedObjectPath`, `signature->OwnedSignature`,
+      `object_path->OwnedObjectPath`, `signature->zbus::zvariant::Signature`,
       `unixfd->OwnedFd` (returns/props), `unixfd->Fd<'_>` (params/signal args).
 - [x] Containers: `array->Vec`, `set->Vec`, `dict->HashMap`, `struct->tuple`
       (wire: D-Bus array/dict/struct). Tuples are capped at 16 elements
@@ -133,9 +132,8 @@ are out of scope. Ports:
 - [x] Async client/proxy: `#[proxy(...)]` trait with property getters/setters,
       signals, and explicit `#[zbus(name = "..")]` on every member so acronyms
       (`MACAddress`, `FRU`, …) keep exact D-Bus names. `tokio`-only.
-- [x] Errors + events: `#[derive(zbus::DBusError)]` enums. Typed method-error
-      mapping (`method.errors` -> `Result<T, E>`) deferred.
-- [ ] `markdown`: deferred.
+- [x] Errors + events: `#[derive(zbus::DBusError)]` enums.
+- [ ] Typed method-error mapping (`method.errors` -> `Result<T, E>`).
 
 ## 5. CLI + generated crate (port of `sdbus++` + `sdbus++-gen-meson`)
 
@@ -147,7 +145,8 @@ Deliverable: a generated crate equivalent to `phosphor-dbus-interfaces`
 - [x] Bulk validation: `discover` parses every YAML under
       `../phosphor-dbus-interfaces/yaml/`; generated full crate passes
       `cargo check` with zero errors and zero warnings.
-- [ ] Behavioral round-trip over a test bus (needs session bus in CI).
+- [x] Behavioral round-trip over a bus-less p2p loopback (no session bus
+      needed in CI; supersedes the original test-bus plan).
 - [ ] Document Meson/BitBake story: generated crate + Cargo dependency as
       replacement for `phosphor-dbus-interfaces/meson.build`.
       Registry install stays with sdbusplus.
@@ -173,22 +172,12 @@ Deliverable: a generated crate equivalent to `phosphor-dbus-interfaces`
       (`{iface}.Error.{Name}` for errors, `{iface}.{Name}` for events).
 - [x] Co-path serving (`tests/multi_iface.rs`): two generated interfaces on
       one path; introspection lists both; dispatch reaches the right one.
-- [ ] C++ interop (Rust server <-> C++ client); `unpack_properties`-style
-      property-map alias; interface-added/removed emission helpers; `JSON`
-      (non-goal); `ObjectManager` helper (generic zbus path, untested).
-- [ ] Behavioral tests against `sdbusplus` C++ bindings where feasible
-      (Rust server <-> C++ client and vice versa).
-- [ ] `associations`, `paths::segments`, multi-`service_names`: verify with
-      `Sensor/Value`, `ObjectMapper`.
 
 ## 7. Docs / examples
 
 - [ ] Worked example: implement + call `Sensor.Value` with generated server +
-      proxy over a test bus.
-- [ ] `README.md`: scope, non-goals, `zbus` version, codegen commands.
+      proxy over bus-less p2p (no session bus needed, per the e2e precedent).
+- [ ] `README.md`: scope, non-goals, and codegen commands exist; still needs
+      the `zbus` version pin.
 - [x] Explicit non-goals: sync `server.{hpp,cpp}` bindings, registry JSON,
       `markdown`, blocking APIs.
-
-## Open questions
-
-None — all Phase-0 decisions locked.
