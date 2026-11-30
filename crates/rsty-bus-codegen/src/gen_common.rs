@@ -302,7 +302,7 @@ fn render_default_const(
             | crate::dbus_type::DbusType::Signature
     ) {
         // No const String; emit the default as &str.
-        if let serde_yaml::Value::String(s) = default {
+        if let noyalib::Value::String(s) = default {
             let name = default_const_name(&prop.name);
             return Some(format!("pub const {name}: &str = {s:?};\n\n"));
         }
@@ -318,9 +318,9 @@ fn default_expr(
     dotted: &str,
     iface: &Interface,
     t: &DbusType,
-    default: &serde_yaml::Value,
+    default: &noyalib::Value,
 ) -> Option<String> {
-    use serde_yaml::Value as Y;
+    use noyalib::Value as Y;
     match (t, default) {
         (DbusType::Boolean, Y::Bool(b)) => Some(b.to_string()),
         (DbusType::Byte, n)
@@ -333,7 +333,7 @@ fn default_expr(
         | (DbusType::Size, n)
         | (DbusType::Ssize, n) => int_default(t, n),
         (DbusType::Double, Y::Number(n)) => {
-            let f = n.as_f64()?;
+            let f = n.as_f64();
             if f.is_nan() {
                 Some("f64::NAN".into())
             } else if f == f64::INFINITY {
@@ -350,8 +350,8 @@ fn default_expr(
     }
 }
 
-fn int_default(t: &DbusType, n: &serde_yaml::Value) -> Option<String> {
-    use serde_yaml::Value as Y;
+fn int_default(t: &DbusType, n: &noyalib::Value) -> Option<String> {
+    use noyalib::Value as Y;
     match n {
         Y::Number(num) => {
             let (lo, hi) = int_range(t)?;
@@ -363,7 +363,7 @@ fn int_default(t: &DbusType, n: &serde_yaml::Value) -> Option<String> {
                 if (lo..=hi).contains(&(u as i128)) {
                     return Some(num.to_string());
                 }
-            } else if num.as_f64().is_some() {
+            } else if num.is_float() {
                 // Float literal for an integer property; skip rather than
                 // emit a const that would not compile.
             }
@@ -679,14 +679,14 @@ mod tests {
             "service_names: [{name: X, value: '9bad.start'}]",
             "service_names: [{name: X, value: 'has space'}]",
         ] {
-            let iface: Interface = serde_yaml::from_str(yaml).unwrap();
+            let iface: Interface = noyalib::from_str(yaml).unwrap();
             assert!(render_common("x.Y.Z", &iface).is_err(), "{yaml}");
         }
     }
 
     #[test]
     fn object_path_default_not_used_as_field_value() {
-        use serde_yaml::Value as Y;
+        use noyalib::Value as Y;
         let mut iface = Interface::default();
         iface.properties.push(crate::yaml::PropField {
             name: "Root".into(),
@@ -791,7 +791,7 @@ mod tests {
 
     #[test]
     fn scalar_defaults() {
-        use serde_yaml::Value as Y;
+        use noyalib::Value as Y;
         let mut iface = Interface::default();
         iface.properties.push(crate::yaml::PropField {
             name: "Enabled".into(),
@@ -833,7 +833,7 @@ mod tests {
 
     #[test]
     fn out_of_range_defaults_skipped() {
-        use serde_yaml::Value as Y;
+        use noyalib::Value as Y;
         let mut iface = Interface::default();
         iface.properties.push(crate::yaml::PropField {
             name: "Negative".into(),
@@ -844,7 +844,7 @@ mod tests {
         iface.properties.push(crate::yaml::PropField {
             name: "Fraction".into(),
             type_name: "uint32".into(),
-            default: Some(Y::Number(serde_yaml::Number::from(1.5))),
+            default: Some(Y::Number(noyalib::Number::from(1.5))),
             ..Default::default()
         });
         let code = render_common("x.Y.Z", &iface).unwrap();
@@ -854,7 +854,7 @@ mod tests {
 
     #[test]
     fn enum_default_uses_bare_name() {
-        use serde_yaml::Value as Y;
+        use noyalib::Value as Y;
         let mut iface = Interface::default();
         iface.enumerations.push(crate::yaml::Enumeration {
             name: "Mode".into(),

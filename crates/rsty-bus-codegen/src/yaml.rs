@@ -33,7 +33,7 @@ pub struct PropField {
     pub flags: Vec<String>,
     #[serde(default)]
     pub errors: Vec<String>,
-    pub default: Option<serde_yaml::Value>,
+    pub default: Option<noyalib::Value>,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
@@ -214,20 +214,20 @@ pub fn load_interface(rootdir: &Path, dotted: &str) -> Result<(String, Interface
     let p = interface_path(rootdir, dotted);
     let text = std::fs::read_to_string(&p).with_context(|| format!("read {}", p.display()))?;
     let iface: Interface =
-        serde_yaml::from_str(&text).with_context(|| format!("parse {}", p.display()))?;
+        noyalib::from_str(&text).with_context(|| format!("parse {}", p.display()))?;
     Ok((dotted.to_string(), iface))
 }
 
 pub fn load_errors(rootdir: &Path, dotted: &str) -> Result<Vec<ErrorEntry>> {
     let p = rootdir.join(dotted.replace('.', "/") + ".errors.yaml");
     let text = std::fs::read_to_string(&p).with_context(|| format!("read {}", p.display()))?;
-    serde_yaml::from_str(&text).with_context(|| format!("parse {}", p.display()))
+    noyalib::from_str(&text).with_context(|| format!("parse {}", p.display()))
 }
 
 pub fn load_events(rootdir: &Path, dotted: &str) -> Result<EventFile> {
     let p = rootdir.join(dotted.replace('.', "/") + ".events.yaml");
     let text = std::fs::read_to_string(&p).with_context(|| format!("read {}", p.display()))?;
-    serde_yaml::from_str(&text).with_context(|| format!("parse {}", p.display()))
+    noyalib::from_str(&text).with_context(|| format!("parse {}", p.display()))
 }
 
 #[cfg(test)]

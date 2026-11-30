@@ -10,8 +10,8 @@ anyhow = "1"
 askama = "0.16.1"
 clap = { version = "4", features = ["derive"] }
 heck = "0.5"
+noyalib = "0.0.64"
 serde = { version = "1", features = ["derive"] }
-serde_yaml = "0.9"
 
 [[bin]]
 name = "rsty-bus"
@@ -19,7 +19,7 @@ path = "src/main.rs"
 
 [dev-dependencies]
 futures-lite = "2"
+noyalib = "0.0.64"
 rsty-bus = { path = "../rsty-bus" }
-serde_yaml = "0.9"
 tokio = { version = "1", features = ["rt", "net", "time"] }
 zbus = { version = "5", features = ["tokio", "p2p"] }
