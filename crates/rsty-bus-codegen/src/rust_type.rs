@@ -96,8 +96,19 @@ pub fn enum_rust_type(path: &str, iface: &str) -> String {
 /// Suffix those with `Enum`; the D-Bus string values are unchanged.
 pub fn safe_enum_name(camel: &str) -> String {
     match camel {
-        "Type" | "Result" | "Error" | "Option" | "Value" => format!("{camel}Enum"),
-        _ => camel.to_string(),
+        "Type" | "Result" | "Error" | "Option" | "Value" | "Self" | "Self_" => {
+            format!("{camel}Enum")
+        }
+        _ => {
+            let fixed = crate::naming::fix_keyword(camel);
+            // `fix_keyword` appends `_` for keywords; enum types must remain
+            // UpperCamelCase, so use the `Enum` suffix instead.
+            if fixed != camel {
+                format!("{camel}Enum")
+            } else {
+                camel.to_string()
+            }
+        }
     }
 }
 

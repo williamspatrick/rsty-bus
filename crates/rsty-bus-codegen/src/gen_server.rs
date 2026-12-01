@@ -59,6 +59,32 @@ struct ServerSignal {
 /// Render the async `#[interface]` server impl for one interface.
 pub fn render_server(dotted: &str, iface: &Interface, struct_name: &str) -> Result<String> {
     crate::flags::check(dotted, iface)?;
+    crate::naming::validate_rust_ident(struct_name)?;
+    let mut seen: std::collections::HashSet<String> = std::collections::HashSet::new();
+    let mut check_unique = |rust: &str, dbus: &str| -> Result<()> {
+        crate::naming::validate_rust_ident(rust)?;
+        if !seen.insert(rust.to_string()) {
+            anyhow::bail!("{dotted}: Rust name collision on `{rust}` (from `{dbus}`)");
+        }
+        Ok(())
+    };
+    for m in &iface.methods {
+        check_unique(
+            &crate::naming::Names::parse("x.Y").rust_method(&m.name),
+            &m.name,
+        )?;
+    }
+    for p in &iface.properties {
+        let rust = crate::naming::Names::parse("x.Y").rust_method(&p.name);
+        check_unique(&rust, &p.name)?;
+        check_unique(&format!("set_{rust}"), &p.name)?;
+    }
+    for s in &iface.signals {
+        check_unique(
+            &crate::naming::Names::parse("x.Y").rust_method(&s.name),
+            &s.name,
+        )?;
+    }
     let mut getters = Vec::new();
     let mut setters = Vec::new();
     for p in &iface.properties {

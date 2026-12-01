@@ -24,6 +24,16 @@ pub fn render_common(dotted: &str, iface: &Interface) -> Result<String> {
         "//! Common types for `{dotted}`.\npub const INTERFACE_NAME: &str = {};\n\n",
         crate::naming::rust_string_literal(dotted),
     );
+    let mut seen_types: std::collections::HashSet<String> = std::collections::HashSet::new();
+    for e in &iface.enumerations {
+        let ty = crate::rust_type::safe_enum_name(&heck::ToUpperCamelCase::to_upper_camel_case(
+            e.name.as_str(),
+        ));
+        crate::naming::validate_rust_ident(&ty)?;
+        if !seen_types.insert(ty.clone()) {
+            anyhow::bail!("{dotted}: duplicate enum type `{ty}`");
+        }
+    }
     for e in &iface.enumerations {
         out.push_str(&render_enum(
             dotted,
@@ -32,6 +42,10 @@ pub fn render_common(dotted: &str, iface: &Interface) -> Result<String> {
         )?);
     }
     for (vname, items) in collect_variants(iface) {
+        crate::naming::validate_rust_ident(&vname)?;
+        if !seen_types.insert(vname.clone()) {
+            anyhow::bail!("{dotted}: duplicate variant type `{vname}`");
+        }
         out.push_str(&render_variant_enum(dotted, &vname, &items)?);
     }
     for m in &iface.methods {

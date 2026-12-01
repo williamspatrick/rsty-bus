@@ -70,6 +70,32 @@ pub fn render_proxy(dotted: &str, iface: &Interface) -> Result<String> {
     crate::flags::check(dotted, iface)?;
     let names = Names::parse(dotted);
     let trait_name = format!("{}Proxy", names.classname.to_upper_camel_case());
+    crate::naming::validate_rust_ident(&trait_name)?;
+    let mut seen_rust: std::collections::HashSet<String> = std::collections::HashSet::new();
+    let mut check_unique = |rust: &str, dbus: &str| -> Result<()> {
+        crate::naming::validate_rust_ident(rust)?;
+        if !seen_rust.insert(rust.to_string()) {
+            anyhow::bail!("{dotted}: Rust name collision on `{rust}` (from `{dbus}`)");
+        }
+        Ok(())
+    };
+    for m in &iface.methods {
+        check_unique(
+            &crate::naming::Names::parse("x.Y").rust_method(&m.name),
+            &m.name,
+        )?;
+    }
+    for p in &iface.properties {
+        let rust = crate::naming::Names::parse("x.Y").rust_method(&p.name);
+        check_unique(&rust, &p.name)?;
+        check_unique(&format!("set_{rust}"), &p.name)?;
+    }
+    for s in &iface.signals {
+        check_unique(
+            &crate::naming::Names::parse("x.Y").rust_method(&s.name),
+            &s.name,
+        )?;
+    }
     let mut normal = Vec::new();
     let mut wide = Vec::new();
     for m in &iface.methods {
