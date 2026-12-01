@@ -9,7 +9,7 @@ use askama::Template;
 use heck::ToUpperCamelCase;
 
 #[derive(Template)]
-#[template(path = "proxy.txt")]
+#[template(path = "proxy.rs", escape = "none")]
 struct ProxyTemplate {
     dotted: String,
     trait_name: String,
@@ -19,7 +19,7 @@ struct ProxyTemplate {
 }
 
 #[derive(Template)]
-#[template(path = "proxy_wide.txt")]
+#[template(path = "proxy_wide.rs", escape = "none")]
 struct ProxyWideTemplate {
     proxy_struct: String,
     max_arity: usize,
@@ -187,7 +187,7 @@ fn wide_method(dotted: &str, m: &crate::yaml::Method) -> Result<WideMethod> {
 /// plain method list.
 fn render_proxy_ext(dotted: &str) -> Result<String> {
     #[derive(askama::Template)]
-    #[template(path = "proxy_ext.txt")]
+    #[template(path = "proxy_ext.rs", escape = "none")]
     struct ProxyExtTemplate {
         trait_name: String,
         proxy_struct: String,

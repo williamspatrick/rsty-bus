@@ -3,7 +3,7 @@ use askama::Template;
 use heck::ToUpperCamelCase;
 
 #[derive(Template)]
-#[template(path = "error.txt")]
+#[template(path = "error.rs", escape = "none")]
 struct ErrorTemplate {
     dotted: String,
     prefix: String,

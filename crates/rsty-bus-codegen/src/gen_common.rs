@@ -212,7 +212,7 @@ fn validated_service_name(dotted: &str, value: &str) -> anyhow::Result<()> {
 /// YAML default when one exists.
 fn render_properties(dotted: &str, iface: &Interface) -> Result<String> {
     #[derive(askama::Template)]
-    #[template(path = "properties.txt")]
+    #[template(path = "properties.rs", escape = "none")]
     struct PropertiesTemplate {
         name: String,
         fields: Vec<PropertiesField>,
@@ -282,7 +282,7 @@ fn path_like(t: &crate::dbus_type::DbusType) -> bool {
 /// introspection accurate; the derive macros have no field-count limit.
 fn render_wide_struct(dotted: &str, m: &crate::yaml::Method) -> Result<String> {
     #[derive(askama::Template)]
-    #[template(path = "wide_struct.txt")]
+    #[template(path = "wide_struct.rs", escape = "none")]
     struct WideStructTemplate {
         name: String,
         fields: Vec<WideField>,
@@ -498,7 +498,7 @@ fn collect_variants(iface: &Interface) -> Vec<(String, Vec<DbusType>)> {
 
 fn render_variant_enum(_iface: &str, name: &str, items: &[DbusType]) -> Result<String> {
     #[derive(askama::Template)]
-    #[template(path = "variant.txt")]
+    #[template(path = "variant.rs", escape = "none")]
     struct VariantTemplate {
         name: String,
         cases: Vec<VariantCase>,
@@ -600,7 +600,7 @@ fn dbus_type_to_yaml(t: &DbusType) -> String {
 
 fn render_enum(iface: &str, enum_name: &str, values: &[&str]) -> Result<String> {
     #[derive(askama::Template)]
-    #[template(path = "enum.txt")]
+    #[template(path = "enum.rs", escape = "none")]
     struct EnumTemplate<'a> {
         ty: String,
         iface: &'a str,

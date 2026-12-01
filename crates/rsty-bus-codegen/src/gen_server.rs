@@ -8,7 +8,7 @@ use anyhow::Result;
 use askama::Template;
 
 #[derive(Template)]
-#[template(path = "server.txt")]
+#[template(path = "server.rs", escape = "none")]
 struct ServerTemplate {
     dotted: String,
     struct_name: String,
