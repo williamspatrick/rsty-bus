@@ -271,12 +271,29 @@ pub fn load_events(rootdir: &Path, dotted: &str) -> Result<EventFile> {
 mod tests {
     use super::*;
 
-    const SENSOR: &str = "/home/apwillia/local/sync/openbmc-sources/phosphor-dbus-interfaces/yaml";
+    fn phosphor_root() -> std::path::PathBuf {
+        if let Some(dir) = std::option_env!("PHOSPHOR_YAML_DIR") {
+            return std::path::PathBuf::from(dir);
+        }
+        std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../../phosphor-dbus-interfaces/yaml")
+    }
+
+    fn requires_phosphor() -> Option<std::path::PathBuf> {
+        let root = phosphor_root();
+        if !root.is_dir() {
+            eprintln!("skipping: phosphor YAML not found at {}", root.display());
+            return None;
+        }
+        Some(root)
+    }
 
     #[test]
     fn loads_sensor_value() {
-        let root = Path::new(SENSOR);
-        let (_, i) = load_interface(root, "xyz.openbmc_project.Sensor.Value").unwrap();
+        let Some(root) = requires_phosphor() else {
+            return;
+        };
+        let (_, i) = load_interface(&root, "xyz.openbmc_project.Sensor.Value").unwrap();
         assert!(!i.properties.is_empty());
         assert_eq!(i.enumerations.len(), 1);
         assert_eq!(i.enumerations[0].name, "Unit");
@@ -285,8 +302,10 @@ mod tests {
 
     #[test]
     fn loads_software_update() {
-        let root = Path::new(SENSOR);
-        let (_, i) = load_interface(root, "xyz.openbmc_project.Software.Update").unwrap();
+        let Some(root) = requires_phosphor() else {
+            return;
+        };
+        let (_, i) = load_interface(&root, "xyz.openbmc_project.Software.Update").unwrap();
         assert_eq!(i.methods.len(), 1);
         assert_eq!(i.methods[0].name, "StartUpdate");
         assert_eq!(i.methods[0].errors.len(), 5);
@@ -294,22 +313,28 @@ mod tests {
 
     #[test]
     fn loads_errors() {
-        let root = Path::new(SENSOR);
-        let e = load_errors(root, "xyz.openbmc_project.Common").unwrap();
+        let Some(root) = requires_phosphor() else {
+            return;
+        };
+        let e = load_errors(&root, "xyz.openbmc_project.Common").unwrap();
         assert!(e.iter().any(|x| x.name == "InvalidArgument"));
     }
 
     #[test]
     fn loads_events() {
-        let root = Path::new(SENSOR);
-        let e = load_events(root, "xyz.openbmc_project.Common").unwrap();
+        let Some(root) = requires_phosphor() else {
+            return;
+        };
+        let e = load_events(&root, "xyz.openbmc_project.Common").unwrap();
         assert!(!e.errors.is_empty());
     }
 
     #[test]
     fn service_names_shapes() {
-        let root = Path::new(SENSOR);
-        let (_, i) = load_interface(root, "xyz.openbmc_project.ObjectMapper").unwrap();
+        let Some(root) = requires_phosphor() else {
+            return;
+        };
+        let (_, i) = load_interface(&root, "xyz.openbmc_project.ObjectMapper").unwrap();
         match i.service_names {
             ServiceNames::Singleton { .. } | ServiceNames::List(_) | ServiceNames::None => {}
         }
@@ -317,7 +342,9 @@ mod tests {
 
     #[test]
     fn missing_interface_errors() {
-        let root = Path::new(SENSOR);
-        assert!(load_interface(root, "xyz.openbmc_project.Does.Not.Exist").is_err());
+        let Some(root) = requires_phosphor() else {
+            return;
+        };
+        assert!(load_interface(&root, "xyz.openbmc_project.Does.Not.Exist").is_err());
     }
 }

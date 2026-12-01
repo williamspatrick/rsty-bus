@@ -378,10 +378,30 @@ fn reject_symlink_output(path: &Path) -> Result<()> {
 mod tests {
     use super::*;
 
+    fn phosphor_test_root() -> Option<std::path::PathBuf> {
+        if let Some(dir) = std::option_env!("PHOSPHOR_YAML_DIR") {
+            let p = std::path::PathBuf::from(dir);
+            if p.is_dir() {
+                return Some(p);
+            }
+            eprintln!("skipping: phosphor YAML not found at {}", p.display());
+            return None;
+        }
+        let p = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../../phosphor-dbus-interfaces/yaml");
+        if !p.is_dir() {
+            eprintln!("skipping: phosphor YAML not found at {}", p.display());
+            return None;
+        }
+        Some(p)
+    }
+
     #[test]
     fn discovers_known_interfaces() {
-        let root =
-            Path::new("/home/apwillia/local/sync/openbmc-sources/phosphor-dbus-interfaces/yaml");
+        let Some(root) = phosphor_test_root() else {
+            return;
+        };
+        let root = &root;
         let d = discover(root).unwrap();
         assert!(d
             .interfaces
@@ -406,8 +426,10 @@ mod tests {
 
     #[test]
     fn generates_small_crate() {
-        let root =
-            Path::new("/home/apwillia/local/sync/openbmc-sources/phosphor-dbus-interfaces/yaml");
+        let Some(root) = phosphor_test_root() else {
+            return;
+        };
+        let root = &root;
         let out = std::env::temp_dir().join(format!("rsty-bus-test-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&out);
         generate_crate(root, &out.join("gen"), "test-gen").unwrap();
@@ -422,8 +444,10 @@ mod tests {
 
     #[test]
     fn threshold_uses_renamed_key_enums() {
-        let root =
-            Path::new("/home/apwillia/local/sync/openbmc-sources/phosphor-dbus-interfaces/yaml");
+        let Some(root) = phosphor_test_root() else {
+            return;
+        };
+        let root = &root;
         let (_, iface) =
             crate::yaml::load_interface(root, "xyz.openbmc_project.Common.Threshold").unwrap();
         let proxy =
@@ -438,8 +462,10 @@ mod tests {
 
     #[test]
     fn virtual_media_fd_variant_stays_open() {
-        let root =
-            Path::new("/home/apwillia/local/sync/openbmc-sources/phosphor-dbus-interfaces/yaml");
+        let Some(root) = phosphor_test_root() else {
+            return;
+        };
+        let root = &root;
         let (_, iface) =
             crate::yaml::load_interface(root, "xyz.openbmc_project.VirtualMedia.Legacy").unwrap();
         let common =
@@ -451,8 +477,10 @@ mod tests {
 
     #[test]
     fn update_method_uses_borrowed_fd() {
-        let root =
-            Path::new("/home/apwillia/local/sync/openbmc-sources/phosphor-dbus-interfaces/yaml");
+        let Some(root) = phosphor_test_root() else {
+            return;
+        };
+        let root = &root;
         let (_, iface) =
             crate::yaml::load_interface(root, "xyz.openbmc_project.Software.Update").unwrap();
         let proxy =
