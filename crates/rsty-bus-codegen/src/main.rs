@@ -51,7 +51,13 @@ fn main() -> Result<()> {
             kind,
             process,
             item,
-        } => print!("{}", run_single(rootdir, kind, process, &item)?),
+        } => {
+            let mut out = run_single(rootdir, kind, process, &item)?;
+            if !out.ends_with('\n') {
+                out.push('\n');
+            }
+            print!("{out}");
+        }
         Cmd::Crate {
             rootdir,
             outdir,
@@ -72,10 +78,12 @@ fn run_single(rootdir: PathBuf, kind: Kind, process: Process, item: &str) -> Res
                 Process::Common => Ok(rsty_bus_codegen::gen_common::render_common(item, &iface)?),
                 Process::Proxy => Ok(rsty_bus_codegen::gen_proxy::render_proxy(item, &iface)?),
                 Process::Aserver => {
-                    let struct_name = format!(
-                        "{}Server",
-                        heck::AsUpperCamelCase(item.rsplit('.').next().unwrap_or("Iface"))
-                    );
+                    let leaf = item.rsplit('.').next().unwrap_or("Iface");
+                    if leaf.is_empty() {
+                        bail!("invalid empty interface name");
+                    }
+                    let struct_name = format!("{}Server", heck::AsUpperCamelCase(leaf));
+                    rsty_bus_codegen::naming::validate_rust_ident(&struct_name)?;
                     Ok(rsty_bus_codegen::gen_server::render_server(
                         item,
                         &iface,
