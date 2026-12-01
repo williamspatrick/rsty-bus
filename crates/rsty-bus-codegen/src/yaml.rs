@@ -4,7 +4,7 @@ use std::path::Path;
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
 pub struct Interface {
-    #[serde(default)]
+    #[serde(default, alias = "Description")]
     pub description: String,
     #[serde(default)]
     pub properties: Vec<PropField>,
