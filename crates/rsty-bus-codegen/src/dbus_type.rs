@@ -27,6 +27,19 @@ pub enum DbusType {
 }
 
 pub fn parse(s: &str) -> Result<DbusType> {
+    parse_depth(s, 0)
+}
+
+const MAX_TYPE_DEPTH: usize = 32;
+const MAX_TYPE_LEN: usize = 4096;
+
+fn parse_depth(s: &str, depth: usize) -> Result<DbusType> {
+    if depth > MAX_TYPE_DEPTH {
+        anyhow::bail!("type nesting exceeds limit: {s}");
+    }
+    if s.len() > MAX_TYPE_LEN {
+        anyhow::bail!("type string too long");
+    }
     let s = s.trim();
     let (head, rest) = split_head(s);
     match head {
@@ -50,14 +63,14 @@ pub fn parse(s: &str) -> Result<DbusType> {
             if args.len() != 1 {
                 bail!("array expects 1 arg: {s}");
             }
-            Ok(DbusType::Array(Box::new(parse(&args[0])?)))
+            Ok(DbusType::Array(Box::new(parse_depth(&args[0], depth + 1)?)))
         }
         "set" => {
             let args = bracket_args(s, rest)?;
             if args.len() != 1 {
                 bail!("set expects 1 arg: {s}");
             }
-            Ok(DbusType::Set(Box::new(parse(&args[0])?)))
+            Ok(DbusType::Set(Box::new(parse_depth(&args[0], depth + 1)?)))
         }
         "dict" => {
             let args = bracket_args(s, rest)?;
@@ -65,20 +78,24 @@ pub fn parse(s: &str) -> Result<DbusType> {
                 bail!("dict expects 2 args: {s}");
             }
             Ok(DbusType::Dict(
-                Box::new(parse(&args[0])?),
-                Box::new(parse(&args[1])?),
+                Box::new(parse_depth(&args[0], depth + 1)?),
+                Box::new(parse_depth(&args[1], depth + 1)?),
             ))
         }
         "struct" => {
             let args = bracket_args(s, rest)?;
             Ok(DbusType::Struct(
-                args.iter().map(|a| parse(a)).collect::<Result<_>>()?,
+                args.iter()
+                    .map(|a| parse_depth(a, depth + 1))
+                    .collect::<Result<_>>()?,
             ))
         }
         "variant" => {
             let args = bracket_args(s, rest)?;
             Ok(DbusType::Variant(
-                args.iter().map(|a| parse(a)).collect::<Result<_>>()?,
+                args.iter()
+                    .map(|a| parse_depth(a, depth + 1))
+                    .collect::<Result<_>>()?,
             ))
         }
         "enum" => {
