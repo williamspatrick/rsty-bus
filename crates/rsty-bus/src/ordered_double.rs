@@ -86,7 +86,8 @@ impl TryFrom<OwnedVariant> for OrderedDouble {
 
 impl From<OrderedDouble> for OwnedVariant {
     fn from(v: OrderedDouble) -> Self {
-        OwnedVariant::try_from(Variant::F64(v.0)).expect("f64 converts to OwnedVariant")
+        // `From<f64>` is infallible; no `expect` needed.
+        Self::from(v.0)
     }
 }
 

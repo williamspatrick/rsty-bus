@@ -21,12 +21,14 @@ where
         .iter()
         .find(|(p, _)| p.as_str() == path)
         .map(|(_, v)| v)
-        .ok_or(zbus::Error::IncorrectType)?;
+        .ok_or_else(|| zbus::Error::Failure(format!("managed objects missing path `{path}`")))?;
     let props = ifaces
         .iter()
         .find(|(k, _)| k.as_str() == interface)
         .map(|(_, v)| v.clone())
-        .ok_or(zbus::Error::IncorrectType)?;
+        .ok_or_else(|| {
+            zbus::Error::Failure(format!("path `{path}` missing interface `{interface}`"))
+        })?;
     T::try_from(props)
 }
 
