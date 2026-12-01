@@ -206,12 +206,49 @@ pub struct EventMetadata {
     pub primary: bool,
 }
 
+/// Validate a dotted D-Bus interface name (`A.B.C`).
+///
+/// Only `A-Za-z0-9_` segments starting with a letter or underscore are
+/// accepted. This rejects `..`, `/`, `\`, and absolute paths so the
+/// `dotted.replace('.', "/")` mapping below cannot escape `rootdir`.
+pub fn validate_dotted(dotted: &str) -> Result<()> {
+    use anyhow::bail;
+    if dotted.is_empty() {
+        bail!("invalid empty interface name");
+    }
+    if dotted.starts_with('.') || dotted.ends_with('.') || dotted.contains("..") {
+        bail!("invalid interface name: {dotted}");
+    }
+    for seg in dotted.split('.') {
+        let mut chars = seg.chars();
+        match chars.next() {
+            Some(c) if c.is_ascii_alphabetic() || c == '_' => {}
+            _ => bail!("invalid interface name segment in: {dotted}"),
+        }
+        if !seg.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') {
+            bail!("invalid interface name segment in: {dotted}");
+        }
+    }
+    Ok(())
+}
+
+fn join_under(rootdir: &Path, dotted: &str, suffix: &str) -> Result<std::path::PathBuf> {
+    validate_dotted(dotted)?;
+    let rel = dotted.replace('.', "/") + suffix;
+    Ok(rootdir.join(rel))
+}
+
 pub fn interface_path(rootdir: &Path, dotted: &str) -> std::path::PathBuf {
-    rootdir.join(dotted.replace('.', "/") + ".interface.yaml")
+    // Fallible validation happens in `load_*`; keep this infallible for
+    // existing callers but never emit an absolute path.
+    match join_under(rootdir, dotted, ".interface.yaml") {
+        Ok(p) => p,
+        Err(_) => rootdir.join("__invalid__.interface.yaml"),
+    }
 }
 
 pub fn load_interface(rootdir: &Path, dotted: &str) -> Result<(String, Interface)> {
-    let p = interface_path(rootdir, dotted);
+    let p = join_under(rootdir, dotted, ".interface.yaml")?;
     let text = std::fs::read_to_string(&p).with_context(|| format!("read {}", p.display()))?;
     let iface: Interface =
         noyalib::from_str(&text).with_context(|| format!("parse {}", p.display()))?;
@@ -219,13 +256,13 @@ pub fn load_interface(rootdir: &Path, dotted: &str) -> Result<(String, Interface
 }
 
 pub fn load_errors(rootdir: &Path, dotted: &str) -> Result<Vec<ErrorEntry>> {
-    let p = rootdir.join(dotted.replace('.', "/") + ".errors.yaml");
+    let p = join_under(rootdir, dotted, ".errors.yaml")?;
     let text = std::fs::read_to_string(&p).with_context(|| format!("read {}", p.display()))?;
     noyalib::from_str(&text).with_context(|| format!("parse {}", p.display()))
 }
 
 pub fn load_events(rootdir: &Path, dotted: &str) -> Result<EventFile> {
-    let p = rootdir.join(dotted.replace('.', "/") + ".events.yaml");
+    let p = join_under(rootdir, dotted, ".events.yaml")?;
     let text = std::fs::read_to_string(&p).with_context(|| format!("read {}", p.display()))?;
     noyalib::from_str(&text).with_context(|| format!("parse {}", p.display()))
 }
