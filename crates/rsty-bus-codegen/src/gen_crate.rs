@@ -94,15 +94,50 @@ fn events_file(dotted: &str) -> PathBuf {
     p
 }
 
+fn validate_crate_name(name: &str) -> Result<()> {
+    if name.is_empty() {
+        anyhow::bail!("invalid empty crate name");
+    }
+    let mut chars = name.chars();
+    match chars.next() {
+        Some(c) if c.is_ascii_alphabetic() => {}
+        _ => anyhow::bail!("invalid crate name: {name}"),
+    }
+    if !name
+        .chars()
+        .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+    {
+        anyhow::bail!("invalid crate name: {name}");
+    }
+    Ok(())
+}
+
 /// Generate a Cargo crate equivalent to `phosphor-dbus-interfaces`.
 pub fn generate_crate(rootdir: &Path, outdir: &Path, crate_name: &str) -> Result<()> {
+    validate_crate_name(crate_name)?;
     let found = discover(rootdir)?;
     let srcdir = outdir.join("src");
     std::fs::create_dir_all(&srcdir)?;
+    let rsty_bus_path = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../rsty-bus");
+    // Canonicalize at codegen build time when possible so the generated
+    // manifest does not resolve `../rsty-bus` relative to an attacker
+    // controlled `outdir` parent.
+    let rsty_bus_dep = match rsty_bus_path.canonicalize() {
+        Ok(p) => format!(
+            "{{ path = {} }}",
+            crate::naming::rust_string_literal(&p.to_string_lossy())
+        ),
+        Err(_) => format!(
+            "{{ path = {} }}",
+            crate::naming::rust_string_literal(&rsty_bus_path.to_string_lossy())
+        ),
+    };
     std::fs::write(
         outdir.join("Cargo.toml"),
         format!(
-            "[package]\nname = \"{crate_name}\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n[dependencies]\nrsty-bus = {{ path = \"../rsty-bus\" }}\nserde = {{ version = \"1\", features = [\"derive\"] }}\nzbus = {{ version = \"6\", features = [\"tokio\"] }}\n"
+            "[package]\nname = {}\nversion = \"0.1.0\"\nedition = \"2021\"\n\n[dependencies]\nrsty-bus = {}\nserde = {{ version = \"1\", features = [\"derive\"] }}\nzbus = {{ version = \"6\", features = [\"tokio\"] }}\n",
+            crate::naming::rust_string_literal(crate_name),
+            rsty_bus_dep,
         ),
     )?;
 
