@@ -87,11 +87,11 @@ fn run_single(rootdir: PathBuf, kind: Kind, process: Process, item: &str) -> Res
         }
         (Kind::Error, Process::Error) => {
             let errors = rsty_bus_codegen::yaml::load_errors(&rootdir, item)?;
-            Ok(rsty_bus_codegen::gen_error::render_errors(item, &errors))
+            Ok(rsty_bus_codegen::gen_error::render_errors(item, &errors)?)
         }
         (Kind::Event, Process::Error) => {
             let events = rsty_bus_codegen::yaml::load_events(&rootdir, item)?;
-            Ok(rsty_bus_codegen::gen_error::render_events(item, &events))
+            Ok(rsty_bus_codegen::gen_error::render_events(item, &events)?)
         }
         _ => bail!("unsupported combination"),
     }

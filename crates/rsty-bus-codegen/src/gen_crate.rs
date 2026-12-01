@@ -148,7 +148,7 @@ pub fn generate_crate(rootdir: &Path, outdir: &Path, crate_name: &str) -> Result
         add_file(
             rel,
             dotted,
-            crate::gen_error::render_errors(dotted, &errors),
+            crate::gen_error::render_errors(dotted, &errors)?,
         )?;
     }
 
@@ -158,7 +158,7 @@ pub fn generate_crate(rootdir: &Path, outdir: &Path, crate_name: &str) -> Result
         add_file(
             rel,
             dotted,
-            crate::gen_error::render_events(dotted, &events),
+            crate::gen_error::render_events(dotted, &events)?,
         )?;
     }
 

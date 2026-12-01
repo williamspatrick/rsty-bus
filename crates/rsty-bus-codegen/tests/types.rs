@@ -81,11 +81,11 @@ fn generated_matches_fixture() {
             }
             ("error", "error") => {
                 let errors = rsty_bus_codegen::yaml::load_errors(&root, item).unwrap();
-                rsty_bus_codegen::gen_error::render_errors(item, &errors)
+                rsty_bus_codegen::gen_error::render_errors(item, &errors).unwrap()
             }
             ("event", "error") => {
                 let events = rsty_bus_codegen::yaml::load_events(&root, item).unwrap();
-                rsty_bus_codegen::gen_error::render_events(item, &events)
+                rsty_bus_codegen::gen_error::render_events(item, &events).unwrap()
             }
             _ => unreachable!(),
         };

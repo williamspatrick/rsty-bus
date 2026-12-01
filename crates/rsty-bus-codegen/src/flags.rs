@@ -15,7 +15,20 @@ pub const PROPERTY_FLAGS: &[&str] = &[
 
 /// Unknown flags are a hard error, matching sdbusplus raising `ValueError`.
 pub fn check(dotted: &str, iface: &Interface) -> Result<()> {
+    crate::naming::validate_dbus_iface(dotted)?;
     for m in &iface.methods {
+        crate::naming::validate_dbus_member(&m.name)
+            .map_err(|_| anyhow::anyhow!("{dotted}: invalid method name `{}`", m.name))?;
+        for p in &m.parameters {
+            crate::naming::validate_dbus_member(&p.name)
+                .map_err(|_| anyhow::anyhow!("{dotted}: invalid parameter name `{}`", p.name))?;
+        }
+        for r in &m.returns {
+            if !r.name.is_empty() {
+                crate::naming::validate_dbus_member(&r.name)
+                    .map_err(|_| anyhow::anyhow!("{dotted}: invalid return name `{}`", r.name))?;
+            }
+        }
         for f in &m.flags {
             if !METHOD_FLAGS.contains(&f.as_str()) {
                 bail!("{dotted}: unknown method flag `{f}` on {}", m.name);
@@ -23,10 +36,20 @@ pub fn check(dotted: &str, iface: &Interface) -> Result<()> {
         }
     }
     for p in &iface.properties {
+        crate::naming::validate_dbus_member(&p.name)
+            .map_err(|_| anyhow::anyhow!("{dotted}: invalid property name `{}`", p.name))?;
         for f in &p.flags {
             if !PROPERTY_FLAGS.contains(&f.as_str()) {
                 bail!("{dotted}: unknown property flag `{f}` on {}", p.name);
             }
+        }
+    }
+    for s in &iface.signals {
+        crate::naming::validate_dbus_member(&s.name)
+            .map_err(|_| anyhow::anyhow!("{dotted}: invalid signal name `{}`", s.name))?;
+        for p in &s.properties {
+            crate::naming::validate_dbus_member(&p.name)
+                .map_err(|_| anyhow::anyhow!("{dotted}: invalid signal arg `{}`", p.name))?;
         }
     }
     Ok(())
