@@ -21,13 +21,28 @@ pub fn discover(rootdir: &Path) -> Result<Discovered> {
 }
 
 fn walk(root: &Path, dir: &Path, out: &mut Discovered) -> Result<()> {
+    walk_depth(root, dir, out, 0)
+}
+
+fn walk_depth(root: &Path, dir: &Path, out: &mut Discovered, depth: usize) -> Result<()> {
+    if depth > 32 {
+        anyhow::bail!("directory depth exceeds limit: {}", dir.display());
+    }
+    if out.interfaces.len() + out.errors.len() + out.events.len() > 10000 {
+        anyhow::bail!("too many YAML files under {}", root.display());
+    }
     for entry in std::fs::read_dir(dir)? {
         let entry = entry?;
+        // Do not follow symlinked directories: prevents loop DoS.
+        let ft = entry.file_type()?;
+        if ft.is_symlink() {
+            continue;
+        }
         let path = entry.path();
         if path.is_dir() {
-            walk(root, &path, out)?;
+            walk_depth(root, &path, out, depth + 1)?;
         } else if let Some(name) = path.file_name().and_then(|n| n.to_str()) {
-            if let Some(dotted) = to_dotted(root, &path) {
+            if let Some(dotted) = to_dotted(root, &path)? {
                 if name.ends_with(".interface.yaml") {
                     out.interfaces.push(dotted);
                 } else if name.ends_with(".errors.yaml") {
@@ -41,57 +56,61 @@ fn walk(root: &Path, dir: &Path, out: &mut Discovered) -> Result<()> {
     Ok(())
 }
 
-fn to_dotted(root: &Path, file: &Path) -> Option<String> {
-    let rel = file.strip_prefix(root).ok()?;
-    let s = rel.to_str()?;
+fn to_dotted(root: &Path, file: &Path) -> Result<Option<String>> {
+    let rel = file
+        .strip_prefix(root)
+        .map_err(|_| anyhow::anyhow!("path escapes root"))?;
+    let s = rel
+        .to_str()
+        .ok_or_else(|| anyhow::anyhow!("non-UTF8 path: {}", rel.display()))?;
     for suffix in [".interface.yaml", ".errors.yaml", ".events.yaml"] {
         if let Some(stripped) = s.strip_suffix(suffix) {
-            return Some(stripped.replace(['/', '\\'], "."));
+            return Ok(Some(stripped.replace(['/', '\\'], ".")));
         }
     }
-    None
+    Ok(None)
 }
 
-fn snake_path(dotted: &str) -> PathBuf {
+fn snake_path(dotted: &str) -> Result<PathBuf> {
     let mut p = PathBuf::new();
     let mut parts: Vec<String> = dotted
         .split('.')
-        .map(crate::naming::module_segment)
-        .collect();
+        .map(crate::naming::checked_module_segment)
+        .collect::<Result<Vec<_>>>()?;
     let leaf = parts.pop().unwrap_or_default();
     for part in parts {
         p.push(part);
     }
     p.push(format!("{leaf}.rs"));
-    p
+    Ok(p)
 }
 
-fn errors_file(dotted: &str) -> PathBuf {
+fn errors_file(dotted: &str) -> Result<PathBuf> {
     let mut parts: Vec<String> = dotted
         .split('.')
-        .map(crate::naming::module_segment)
-        .collect();
+        .map(crate::naming::checked_module_segment)
+        .collect::<Result<Vec<_>>>()?;
     let leaf = parts.pop().unwrap_or_default();
     let mut p = PathBuf::new();
     for part in parts {
         p.push(part);
     }
     p.push(format!("{leaf}_errors.rs"));
-    p
+    Ok(p)
 }
 
-fn events_file(dotted: &str) -> PathBuf {
+fn events_file(dotted: &str) -> Result<PathBuf> {
     let mut parts: Vec<String> = dotted
         .split('.')
-        .map(crate::naming::module_segment)
-        .collect();
+        .map(crate::naming::checked_module_segment)
+        .collect::<Result<Vec<_>>>()?;
     let leaf = parts.pop().unwrap_or_default();
     let mut p = PathBuf::new();
     for part in parts {
         p.push(part);
     }
     p.push(format!("{leaf}_events.rs"));
-    p
+    Ok(p)
 }
 
 fn validate_crate_name(name: &str) -> Result<()> {
@@ -154,7 +173,7 @@ pub fn generate_crate(rootdir: &Path, outdir: &Path, crate_name: &str) -> Result
     };
 
     for dotted in &found.interfaces {
-        let rel = snake_path(dotted);
+        let rel = snake_path(dotted)?;
         let (_, iface) = crate::yaml::load_interface(rootdir, dotted)?;
         for w in crate::flags::ignored(dotted, &iface) {
             eprintln!("rsty-bus: warning: {w}");
@@ -178,7 +197,7 @@ pub fn generate_crate(rootdir: &Path, outdir: &Path, crate_name: &str) -> Result
     }
 
     for dotted in &found.errors {
-        let rel = errors_file(dotted);
+        let rel = errors_file(dotted)?;
         let errors = crate::yaml::load_errors(rootdir, dotted).unwrap_or_default();
         add_file(
             rel,
@@ -188,7 +207,7 @@ pub fn generate_crate(rootdir: &Path, outdir: &Path, crate_name: &str) -> Result
     }
 
     for dotted in &found.events {
-        let rel = events_file(dotted);
+        let rel = events_file(dotted)?;
         let events = crate::yaml::load_events(rootdir, dotted).unwrap_or_default();
         add_file(
             rel,
@@ -235,8 +254,10 @@ fn write_tree(srcdir: &Path, files: BTreeMap<PathBuf, (String, String)>) -> Resu
 
     for (rel, (_, content)) in &plain {
         let full = srcdir.join(rel);
+        reject_symlink_output(&full)?;
         if let Some(parent) = full.parent() {
             std::fs::create_dir_all(parent)?;
+            reject_symlink_output(parent)?;
         }
         std::fs::write(&full, content)?;
     }
@@ -284,6 +305,7 @@ fn write_tree(srcdir: &Path, files: BTreeMap<PathBuf, (String, String)>) -> Resu
             }
         }
         for c in &children {
+            crate::naming::validate_rust_ident(c)?;
             let as_file = dir.join(format!("{c}.rs"));
             let as_dir = dir.join(c);
             let is_dir = dirs.contains(&as_dir);
@@ -297,7 +319,9 @@ fn write_tree(srcdir: &Path, files: BTreeMap<PathBuf, (String, String)>) -> Resu
         let mod_rs = srcdir.join(dir).join("mod.rs");
         if let Some(parent) = mod_rs.parent() {
             std::fs::create_dir_all(parent)?;
+            reject_symlink_output(parent)?;
         }
+        reject_symlink_output(&mod_rs)?;
         std::fs::write(&mod_rs, content)?;
     }
 
@@ -327,6 +351,7 @@ fn write_tree(srcdir: &Path, files: BTreeMap<PathBuf, (String, String)>) -> Resu
         }
     }
     for t in &tops {
+        crate::naming::validate_rust_ident(t)?;
         let as_file = PathBuf::from(format!("{t}.rs"));
         let as_dir = PathBuf::from(t);
         if dirs.contains(&as_dir) {
@@ -335,7 +360,17 @@ fn write_tree(srcdir: &Path, files: BTreeMap<PathBuf, (String, String)>) -> Resu
             lib.push_str(&format!("pub mod {t};\n"));
         }
     }
+    reject_symlink_output(&srcdir.join("lib.rs"))?;
     std::fs::write(srcdir.join("lib.rs"), lib)?;
+    Ok(())
+}
+
+fn reject_symlink_output(path: &Path) -> Result<()> {
+    if let Ok(meta) = std::fs::symlink_metadata(path) {
+        if meta.file_type().is_symlink() {
+            anyhow::bail!("refusing to write through symlink: {}", path.display());
+        }
+    }
     Ok(())
 }
 
@@ -359,13 +394,14 @@ mod tests {
     #[test]
     fn snake_paths() {
         assert_eq!(
-            snake_path("xyz.openbmc_project.Sensor.Value"),
+            snake_path("xyz.openbmc_project.Sensor.Value").unwrap(),
             PathBuf::from("xyz/openbmc_project/sensor/value.rs")
         );
         assert_eq!(
-            errors_file("xyz.openbmc_project.Common"),
+            errors_file("xyz.openbmc_project.Common").unwrap(),
             PathBuf::from("xyz/openbmc_project/common_errors.rs")
         );
+        assert!(snake_path("bad name!").is_err());
     }
 
     #[test]
