@@ -524,8 +524,9 @@ fn render_variant_enum(_iface: &str, name: &str, items: &[DbusType]) -> Result<S
             case = format!("{}{}", variant_case_name(t, i), n);
             n += 1;
         }
-        let ty = if matches!(t, DbusType::UnixFd) {
-            // Owned fds are neither Clone nor convertible; keep this member open.
+        let ty = if contains_fd(t) {
+            // Owned fds are neither Clone nor convertible, and any container
+            // holding one cannot round-trip through `Variant`; keep open.
             "::zbus::OwnedVariant".to_string()
         } else {
             rust_type(&dbus_type_to_yaml(t), _iface, None, false)?
@@ -553,6 +554,16 @@ fn render_variant_enum(_iface: &str, name: &str, items: &[DbusType]) -> Result<S
     }
     .render()
     .map_err(|e| anyhow::anyhow!("{e}"))
+}
+
+fn contains_fd(t: &DbusType) -> bool {
+    match t {
+        DbusType::UnixFd => true,
+        DbusType::Array(inner) | DbusType::Set(inner) => contains_fd(inner),
+        DbusType::Dict(k, v) => contains_fd(k) || contains_fd(v),
+        DbusType::Struct(items) | DbusType::Variant(items) => items.iter().any(contains_fd),
+        _ => false,
+    }
 }
 
 fn dbus_type_to_yaml(t: &DbusType) -> String {
