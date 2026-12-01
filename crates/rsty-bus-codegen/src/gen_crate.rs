@@ -151,9 +151,9 @@ pub fn generate_crate(rootdir: &Path, outdir: &Path, crate_name: &str) -> Result
             crate::naming::rust_string_literal(&rsty_bus_path.to_string_lossy())
         ),
     };
-    std::fs::write(
-        outdir.join("Cargo.toml"),
-        format!(
+    atomic_write(
+        &outdir.join("Cargo.toml"),
+        &format!(
             "[package]\nname = {}\nversion = \"0.1.0\"\nedition = \"2021\"\n\n[dependencies]\nrsty-bus = {}\nserde = {{ version = \"1\", features = [\"derive\"] }}\nzbus = {{ version = \"6\", features = [\"tokio\"] }}\n",
             crate::naming::rust_string_literal(crate_name),
             rsty_bus_dep,
@@ -254,12 +254,7 @@ fn write_tree(srcdir: &Path, files: BTreeMap<PathBuf, (String, String)>) -> Resu
 
     for (rel, (_, content)) in &plain {
         let full = srcdir.join(rel);
-        reject_symlink_output(&full)?;
-        if let Some(parent) = full.parent() {
-            std::fs::create_dir_all(parent)?;
-            reject_symlink_output(parent)?;
-        }
-        std::fs::write(&full, content)?;
+        atomic_write(&full, content)?;
     }
 
     // Every directory holding generated files (plus merged ones) gets a
@@ -317,12 +312,7 @@ fn write_tree(srcdir: &Path, files: BTreeMap<PathBuf, (String, String)>) -> Resu
             }
         }
         let mod_rs = srcdir.join(dir).join("mod.rs");
-        if let Some(parent) = mod_rs.parent() {
-            std::fs::create_dir_all(parent)?;
-            reject_symlink_output(parent)?;
-        }
-        reject_symlink_output(&mod_rs)?;
-        std::fs::write(&mod_rs, content)?;
+        atomic_write(&mod_rs, &content)?;
     }
 
     let mut lib = String::new();
@@ -360,8 +350,7 @@ fn write_tree(srcdir: &Path, files: BTreeMap<PathBuf, (String, String)>) -> Resu
             lib.push_str(&format!("pub mod {t};\n"));
         }
     }
-    reject_symlink_output(&srcdir.join("lib.rs"))?;
-    std::fs::write(srcdir.join("lib.rs"), lib)?;
+    atomic_write(&srcdir.join("lib.rs"), &lib)?;
     Ok(())
 }
 
@@ -371,6 +360,21 @@ fn reject_symlink_output(path: &Path) -> Result<()> {
             anyhow::bail!("refusing to write through symlink: {}", path.display());
         }
     }
+    Ok(())
+}
+
+fn atomic_write(path: &Path, content: &str) -> Result<()> {
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent)?;
+        reject_symlink_output(parent)?;
+    }
+    reject_symlink_output(path)?;
+    // Write to a temp file in the same directory then rename for atomicity.
+    let tmp = path.with_extension("tmp");
+    reject_symlink_output(&tmp)?;
+    std::fs::write(&tmp, content)?;
+    reject_symlink_output(&tmp)?;
+    std::fs::rename(&tmp, path)?;
     Ok(())
 }
 
