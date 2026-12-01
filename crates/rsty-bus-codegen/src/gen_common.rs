@@ -12,9 +12,17 @@ use heck::ToUpperCamelCase;
 /// Render the shared `common` module for one interface.
 pub fn render_common(dotted: &str, iface: &Interface) -> Result<String> {
     crate::flags::check(dotted, iface)?;
+    crate::naming::validate_dbus_iface(dotted)?;
+    for e in &iface.enumerations {
+        crate::naming::validate_dbus_member(&e.name)?;
+        for v in &e.values {
+            crate::naming::validate_dbus_member(&v.name)?;
+        }
+    }
     let names = Names::parse(dotted);
     let mut out = format!(
-        "//! Common types for `{dotted}`.\npub const INTERFACE_NAME: &str = \"{dotted}\";\n\n"
+        "//! Common types for `{dotted}`.\npub const INTERFACE_NAME: &str = {};\n\n",
+        crate::naming::rust_string_literal(dotted),
     );
     for e in &iface.enumerations {
         out.push_str(&render_enum(
@@ -54,13 +62,18 @@ fn render_paths_and_services(dotted: &str, iface: &Interface) -> Result<String> 
     for p in &iface.paths {
         let vp = validated_path(dotted, p)?;
         let base = format!("PATH_{}", heck::AsShoutySnakeCase(vp.name.as_str()));
+        crate::naming::validate_rust_ident(&base)?;
         out.push_str(&format!(
-            "pub const {base}: &str = \"{v}\";\n\n",
-            v = vp.value
+            "pub const {base}: &str = {};\n\n",
+            crate::naming::rust_string_literal(&vp.value)
         ));
         for (seg_name, seg_value) in vp.segments {
             let seg = format!("{base}_{}", heck::AsShoutySnakeCase(seg_name.as_str()));
-            out.push_str(&format!("pub const {seg}: &str = \"{seg_value}\";\n\n"));
+            crate::naming::validate_rust_ident(&seg)?;
+            out.push_str(&format!(
+                "pub const {seg}: &str = {};\n\n",
+                crate::naming::rust_string_literal(&seg_value)
+            ));
         }
     }
     let services = match &iface.service_names {
@@ -84,7 +97,11 @@ fn render_paths_and_services(dotted: &str, iface: &Interface) -> Result<String> 
     };
     for (name, value) in services {
         validated_service_name(dotted, &value)?;
-        out.push_str(&format!("pub const {name}: &str = \"{value}\";\n\n"));
+        crate::naming::validate_rust_ident(&name)?;
+        out.push_str(&format!(
+            "pub const {name}: &str = {};\n\n",
+            crate::naming::rust_string_literal(&value)
+        ));
     }
     Ok(out)
 }
