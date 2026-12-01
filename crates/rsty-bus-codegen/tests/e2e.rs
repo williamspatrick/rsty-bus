@@ -72,23 +72,23 @@ impl Calculator {
 
     #[zbus(property)]
     async fn precision(&self) -> zbus::fdo::Result<u32> {
-        Ok(*self.precision.lock().unwrap())
+        Ok(*self.precision.lock().unwrap_or_else(|e| e.into_inner()))
     }
 
     #[zbus(property)]
     async fn set_precision(&self, value: u32) -> zbus::fdo::Result<()> {
-        *self.precision.lock().unwrap() = value;
+        *self.precision.lock().unwrap_or_else(|e| e.into_inner()) = value;
         Ok(())
     }
 
     #[zbus(name = "MACAddress", property)]
     async fn mac_address(&self) -> zbus::fdo::Result<String> {
-        Ok(self.mac.lock().unwrap().clone())
+        Ok(self.mac.lock().unwrap_or_else(|e| e.into_inner()).clone())
     }
 
     #[zbus(name = "MACAddress", property)]
     async fn set_mac_address(&self, value: String) -> zbus::fdo::Result<()> {
-        *self.mac.lock().unwrap() = value;
+        *self.mac.lock().unwrap_or_else(|e| e.into_inner()) = value;
         Ok(())
     }
 
@@ -169,7 +169,9 @@ fn calculator_e2e() {
                     .build()
                     .await
                     .unwrap();
-                ready_rx.recv().unwrap();
+                ready_rx
+                    .recv_timeout(std::time::Duration::from_secs(10))
+                    .unwrap();
 
                 let proxy = CalculatorProxyProxy::builder(&conn)
                     .destination("com.example.Calculator")

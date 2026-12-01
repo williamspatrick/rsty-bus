@@ -54,7 +54,9 @@ fn multiple_interfaces_one_path() {
                     .build()
                     .await
                     .unwrap();
-                ready_rx.recv().unwrap();
+                ready_rx
+                    .recv_timeout(std::time::Duration::from_secs(10))
+                    .unwrap();
 
                 // Introspection lists both interfaces on the one path.
                 let xml = zbus::fdo::IntrospectableProxy::builder(&conn)

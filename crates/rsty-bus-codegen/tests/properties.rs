@@ -26,7 +26,7 @@ impl LiveAllTypes {
     }
 
     async fn ping(&self) -> zbus::fdo::Result<()> {
-        if let Some(tx) = self.pinged.lock().unwrap().take() {
+        if let Some(tx) = self.pinged.lock().unwrap_or_else(|e| e.into_inner()).take() {
             let _ = tx.send(());
         }
         Ok(())
@@ -179,7 +179,9 @@ fn properties_single_round_trip() {
                     .build()
                     .await
                     .unwrap();
-                ready_rx.recv().unwrap();
+                ready_rx
+                    .recv_timeout(std::time::Duration::from_secs(10))
+                    .unwrap();
 
                 let proxy = AllTypesProxyProxy::builder(&conn)
                     .destination(alltypes::SERVICE_NAME)
