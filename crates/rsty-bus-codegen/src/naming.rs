@@ -5,7 +5,7 @@ const RUST_KEYWORDS: &[&str] = &[
     "if", "impl", "in", "let", "loop", "match", "mod", "move", "mut", "pub", "ref", "return",
     "self", "static", "struct", "super", "trait", "true", "type", "unsafe", "use", "where",
     "while", "async", "await", "dyn", "abstract", "become", "box", "do", "final", "macro",
-    "override", "priv", "typeof", "unsized", "virtual", "yield", "try", "union", "self",
+    "override", "priv", "typeof", "unsized", "virtual", "yield", "try", "union",
 ];
 
 /// Dotted D-Bus name split into namespace path and class.
@@ -70,16 +70,77 @@ pub fn wide_args_name(method: &str) -> String {
 }
 
 pub fn fix_keyword(s: &str) -> String {
-    if RUST_KEYWORDS.contains(&s) {
+    if RUST_KEYWORDS.contains(&s) || s == "Self" || s == "_" || s.is_empty() {
         format!("{s}_")
     } else {
         s.to_string()
     }
 }
 
+/// Render a `&str` value as a Rust string literal with escaping.
+pub fn rust_string_literal(s: &str) -> String {
+    format!("{s:?}")
+}
+
+/// Validate a single D-Bus member name (`[A-Za-z_][A-Za-z0-9_]*`).
+pub fn validate_dbus_member(name: &str) -> anyhow::Result<()> {
+    let mut chars = name.chars();
+    match chars.next() {
+        Some(c) if c.is_ascii_alphabetic() || c == '_' => {}
+        _ => anyhow::bail!("invalid D-Bus member name: {name}"),
+    }
+    if !name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') {
+        anyhow::bail!("invalid D-Bus member name: {name}");
+    }
+    Ok(())
+}
+
+/// Validate a dotted D-Bus interface name.
+pub fn validate_dbus_iface(dotted: &str) -> anyhow::Result<()> {
+    if dotted.is_empty()
+        || dotted.starts_with('.')
+        || dotted.ends_with('.')
+        || dotted.contains("..")
+    {
+        anyhow::bail!("invalid interface name: {dotted}");
+    }
+    for seg in dotted.split('.') {
+        validate_dbus_member(seg)
+            .map_err(|_| anyhow::anyhow!("invalid interface name: {dotted}"))?;
+    }
+    Ok(())
+}
+
+/// Validate that a string is a usable Rust identifier (and not a keyword).
+pub fn validate_rust_ident(ident: &str) -> anyhow::Result<()> {
+    if ident.is_empty() {
+        anyhow::bail!("invalid empty Rust identifier");
+    }
+    let mut chars = ident.chars();
+    match chars.next() {
+        Some(c) if c.is_ascii_alphabetic() || c == '_' => {}
+        _ => anyhow::bail!("invalid Rust identifier: {ident}"),
+    }
+    if !ident.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') {
+        anyhow::bail!("invalid Rust identifier: {ident}");
+    }
+    if RUST_KEYWORDS.contains(&ident) || ident == "Self" || ident == "_" {
+        anyhow::bail!("Rust identifier is a keyword: {ident}");
+    }
+    Ok(())
+}
+
 /// Single module path segment: snake_case + keyword escape.
 pub fn module_segment(s: &str) -> String {
     fix_keyword(&s.to_snake_case())
+}
+
+/// Fallible module segment that rejects names mapping to invalid identifiers.
+pub fn checked_module_segment(s: &str) -> anyhow::Result<String> {
+    validate_dbus_member(s)?;
+    let seg = module_segment(s);
+    validate_rust_ident(&seg)?;
+    Ok(seg)
 }
 
 #[cfg(test)]
