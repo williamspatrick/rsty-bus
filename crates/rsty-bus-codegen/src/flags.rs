@@ -70,10 +70,7 @@ pub fn ignored(dotted: &str, iface: &Interface) -> Vec<String> {
     }
     for p in &iface.properties {
         for f in &p.flags {
-            if matches!(
-                f.as_str(),
-                "deprecated" | "hidden" | "unprivileged" | "explicit"
-            ) {
+            if matches!(f.as_str(), "deprecated" | "hidden" | "unprivileged") {
                 out.push(format!(
                     "{dotted}: property `{}` flag `{f}` has no zbus mapping, ignored",
                     p.name
@@ -91,6 +88,11 @@ pub fn emits_attr(flags: &[String]) -> String {
     }
     if flags.iter().any(|f| f == "emits_invalidation") {
         return "(emits_changed_signal = \"invalidates\")".into();
+    }
+    if flags.iter().any(|f| f == "explicit") {
+        // sdbusplus `explicit` disables automatic change notification;
+        // the zbus equivalent is `false`.
+        return "(emits_changed_signal = \"false\")".into();
     }
     String::new()
 }
@@ -127,10 +129,26 @@ mod tests {
     fn lists_ignored_flags() {
         let w = ignored(
             "x.Y",
-            &iface_with(&["deprecated", "no_reply"], &["explicit"]),
+            &iface_with(&["deprecated", "no_reply"], &["readonly"]),
         );
-        assert_eq!(w.len(), 2);
+        assert_eq!(w.len(), 1);
         assert!(w[0].contains("deprecated"));
-        assert!(w[1].contains("explicit"));
+    }
+
+    #[test]
+    fn explicit_maps_to_false() {
+        assert_eq!(
+            emits_attr(&["explicit".to_string()]),
+            "(emits_changed_signal = \"false\")"
+        );
+        assert_eq!(
+            emits_attr(&["const".to_string()]),
+            "(emits_changed_signal = \"const\")"
+        );
+        assert_eq!(
+            emits_attr(&["emits_invalidation".to_string()]),
+            "(emits_changed_signal = \"invalidates\")"
+        );
+        assert_eq!(emits_attr(&[],), String::new());
     }
 }

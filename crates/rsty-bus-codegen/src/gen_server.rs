@@ -120,6 +120,12 @@ pub fn render_server(dotted: &str, iface: &Interface, struct_name: &str) -> Resu
 }
 
 fn server_method(dotted: &str, m: &crate::yaml::Method) -> Result<ServerMethod> {
+    if m.flags.iter().any(|f| f == "no_reply") && !m.returns.is_empty() {
+        anyhow::bail!(
+            "{dotted}: method `{}` uses no_reply but has return values",
+            m.name
+        );
+    }
     let params: Vec<ServerParam> = m
         .parameters
         .iter()
@@ -184,6 +190,9 @@ fn wide_server_method(dotted: &str, m: &crate::yaml::Method) -> Result<ServerWid
             m.name,
             m.returns.len()
         );
+    }
+    if m.flags.iter().any(|f| f == "no_reply") {
+        anyhow::bail!("{dotted}: wide method `{}` cannot use no_reply", m.name);
     }
     // A single return value (or none) needs no tuple.
     let ret = match m.returns.len() {

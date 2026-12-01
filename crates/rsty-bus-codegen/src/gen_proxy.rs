@@ -205,6 +205,13 @@ fn render_proxy_ext(dotted: &str) -> Result<String> {
 }
 
 fn proxy_method(dotted: &str, m: &crate::yaml::Method) -> Result<ProxyMethod> {
+    let is_no_reply = m.flags.iter().any(|f| f == "no_reply");
+    if is_no_reply && !m.returns.is_empty() {
+        anyhow::bail!(
+            "{dotted}: method `{}` uses no_reply but has return values",
+            m.name
+        );
+    }
     let params: Vec<ProxyParam> = m
         .parameters
         .iter()
